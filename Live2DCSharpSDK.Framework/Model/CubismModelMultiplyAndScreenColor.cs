@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework.Core;
+﻿using Live2DCSharpSDK.Framework.Core;
 using Live2DCSharpSDK.Framework.Rendering;
 
 namespace Live2DCSharpSDK.Framework.Model;
@@ -855,7 +855,7 @@ public class CubismModelMultiplyAndScreenColor
     /// </summary>
     private static void WarnIndexOutOfRange(string funcName, int index, int range)
     {
-        CubismLog.Warning(
+        CubismContext.CurrentLogger.LogWarning(
             $"{funcName}() : index is out of range. index = {index}, valid range = [0, {range}]."
         );
     }

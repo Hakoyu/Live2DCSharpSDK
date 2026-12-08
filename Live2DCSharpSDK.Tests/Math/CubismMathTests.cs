@@ -427,13 +427,16 @@ public sealed class CubismMathTests
     [DataRow(5.0f, float.NaN)]
     public void ModFReturnsNaNForInvalidInput(float dividend, float divisor)
     {
-        // 实现会在该分支写一条 Warning 日志; 日志输出未显式设置时会回退到 Core 的日志回调,
-        // 这里临时屏蔽输出, 保证 A 档不触碰 Core, 结束后在 finally 里恢复原值.
-        var previousOutput = CubismContext.Default.LogOutput;
+        ILogger previousLogger = CubismContext.Default.Logger;
 
         try
         {
-            CubismContext.Default.LogOutput = _ => { };
+            CubismContext.Default.Logger = Microsoft
+                .Extensions
+                .Logging
+                .Abstractions
+                .NullLogger
+                .Instance;
 
             float remainder = CubismMath.ModF(dividend, divisor);
 
@@ -444,7 +447,7 @@ public sealed class CubismMathTests
         }
         finally
         {
-            CubismContext.Default.LogOutput = previousOutput;
+            CubismContext.Default.Logger = previousLogger;
         }
     }
 }

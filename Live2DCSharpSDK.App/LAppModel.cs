@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Effect;
@@ -184,7 +184,7 @@ public class LAppModel : CubismUserModel
 
         _modelHomeDir = dir;
 
-        CubismLog.Debug($"[Live2D App]load model setting: {fileName}");
+        CubismContext.CurrentLogger.LogDebug($"[Live2D App]load model setting: {fileName}");
 
         using var stream = File.Open(fileName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 
@@ -208,7 +208,7 @@ public class LAppModel : CubismUserModel
                     throw new Exception("model is null");
                 }
 
-                CubismLog.Debug($"[Live2D App]create model: {path}");
+                CubismContext.CurrentLogger.LogDebug($"[Live2D App]create model: {path}");
 
                 LoadModel(File.ReadAllBytes(path), _mocConsistency);
             }
@@ -617,14 +617,16 @@ public class LAppModel : CubismUserModel
         // 以最后一个下划线拆分: 官方动作名的格式是 "组名_编号", 组名本身允许包含下划线(如 "Tap_Body_0").
         if (string.IsNullOrEmpty(name))
         {
-            CubismLog.Warning("[Live2D App]motion name is empty.");
+            CubismContext.CurrentLogger.LogWarning("[Live2D App]motion name is empty.");
             return null;
         }
 
         int separator = name.LastIndexOf('_');
         if (separator <= 0 || separator == name.Length - 1)
         {
-            CubismLog.Warning($"[Live2D App]motion name error: [{name}]. Expected \"group_no\".");
+            CubismContext.CurrentLogger.LogWarning(
+                $"[Live2D App]motion name error: [{name}]. Expected \"group_no\"."
+            );
             return null;
         }
 
@@ -634,7 +636,9 @@ public class LAppModel : CubismUserModel
             is false
         )
         {
-            CubismLog.Warning($"[Live2D App]motion name error: [{name}]. Invalid motion index.");
+            CubismContext.CurrentLogger.LogWarning(
+                $"[Live2D App]motion name error: [{name}]. Invalid motion index."
+            );
             return null;
         }
 
@@ -671,7 +675,7 @@ public class LAppModel : CubismUserModel
         }
         else if (!_motionManager.ReserveMotion(priority))
         {
-            CubismLog.Debug("[Live2D App]can't start motion.");
+            CubismContext.CurrentLogger.LogDebug("[Live2D App]can't start motion.");
             return null;
         }
 
@@ -684,7 +688,7 @@ public class LAppModel : CubismUserModel
             || no >= items.Count
         )
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 $"[Live2D App]Can't start motion [{group}_{no}]. Motion is not found."
             );
 
@@ -714,9 +718,11 @@ public class LAppModel : CubismUserModel
             );
             if (loaded is not CubismMotion cubismMotion)
             {
-                // 官方只做 CubismLogError(仅断言). 本地的 CubismLog.Error 会抛出异常,
+                // 官方只做 CubismLogError(仅断言). 本地的 Error 路径会抛出异常,
                 // 为不影响宿主只记录 Warning 并返回 null(Framework 侧不做改动).
-                CubismLog.Warning($"[Live2D App]Can't start motion [{group}_{no}].");
+                CubismContext.CurrentLogger.LogWarning(
+                    $"[Live2D App]Can't start motion [{group}_{no}]."
+                );
 
                 // 恢复未能加载的动作的预约优先级(官方 LAppModel.cpp:448)
                 _motionManager.ReservePriority = MotionPriority.PriorityNone;
@@ -730,7 +736,7 @@ public class LAppModel : CubismUserModel
         {
             if (value is not CubismMotion cachedMotion)
             {
-                CubismLog.Warning(
+                CubismContext.CurrentLogger.LogWarning(
                     $"[Live2D App]Can't start motion [{group}_{no}]. Cached motion type mismatch."
                 );
                 _motionManager.ReservePriority = MotionPriority.PriorityNone;
@@ -749,7 +755,7 @@ public class LAppModel : CubismUserModel
             // 当前实现不包含音频播放; 动作仍可正常启动.
         }
 
-        CubismLog.Debug($"[Live2D App]start motion: [{group}_{no}]");
+        CubismContext.CurrentLogger.LogDebug($"[Live2D App]start motion: [{group}_{no}]");
         return _motionManager.StartMotionPriority(motion, priority);
     }
 
@@ -810,7 +816,7 @@ public class LAppModel : CubismUserModel
     public void SetExpression(string expressionID)
     {
         ACubismMotion motion = _expressions[expressionID];
-        CubismLog.Debug($"[Live2D App]expression: [{expressionID}]");
+        CubismContext.CurrentLogger.LogDebug($"[Live2D App]expression: [{expressionID}]");
 
         if (motion != null)
         {
@@ -819,7 +825,9 @@ public class LAppModel : CubismUserModel
         }
         else
         {
-            CubismLog.Debug($"[Live2D App]expression[{expressionID}] is null ");
+            CubismContext.CurrentLogger.LogDebug(
+                $"[Live2D App]expression[{expressionID}] is null "
+            );
         }
     }
 
@@ -852,7 +860,7 @@ public class LAppModel : CubismUserModel
     /// <param name="eventValue"></param>
     protected override void MotionEventFired(string eventValue)
     {
-        CubismLog.Debug($"[Live2D App]{eventValue} is fired on LAppModel!!");
+        CubismContext.CurrentLogger.LogDebug($"[Live2D App]{eventValue} is fired on LAppModel!!");
         Motion?.Invoke(this, eventValue);
     }
 
@@ -980,7 +988,7 @@ public class LAppModel : CubismUserModel
 
             if (tmpMotion is not CubismMotion cubismMotion)
             {
-                CubismLog.Warning($"[Live2D App]Can't load motion [{name}].");
+                CubismContext.CurrentLogger.LogWarning($"[Live2D App]Can't load motion [{name}].");
                 continue;
             }
 

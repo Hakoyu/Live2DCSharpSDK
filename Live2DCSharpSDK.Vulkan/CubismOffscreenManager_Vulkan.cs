@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Rendering;
 using Silk.NET.Vulkan;
 
@@ -57,7 +57,7 @@ public class CubismOffscreenManager_Vulkan : ICubismOffscreenManager<CubismRende
                 )
                 {
                     // 降级: 返回无效目标, 由调用方通过 IsValid() 判断并跳过绘制, 下次调用会重新尝试创建.
-                    CubismLog.Warning(
+                    CubismContext.CurrentLogger.LogWarning(
                         "[Live2D Vulkan]recreate offscreen render target failed ({0}x{1}).",
                         displayBufferWidth,
                         displayBufferHeight
@@ -83,7 +83,7 @@ public class CubismOffscreenManager_Vulkan : ICubismOffscreenManager<CubismRende
         )
         {
             // 降级: 返回无效目标, 由调用方通过 IsValid() 判断并跳过绘制.
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]create offscreen render target failed ({0}x{1}).",
                 displayBufferWidth,
                 displayBufferHeight

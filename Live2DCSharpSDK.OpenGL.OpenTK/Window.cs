@@ -18,6 +18,8 @@ public class Window : GameWindow
     /// 本次运行使用的 Cubism 上下文. 在窗口构造时创建, 关闭时由本对象在完成全部清理后释放.
     /// </summary>
     private readonly CubismContext _context;
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger _logger;
 
     /// <summary>
     /// 已经记录过的 GL 错误码. 同一错误码只记录一次, 避免逐帧刷屏.
@@ -37,12 +39,12 @@ public class Window : GameWindow
     {
         var version = GL.GetString(StringName.Version);
 
+        _loggerFactory = LoggerFactory.Create(builder =>
+            builder.SetMinimumLevel(LAppDefine.CubismLoggingLevel).AddSimpleConsole()
+        );
+        _logger = _loggerFactory.CreateLogger<Window>();
         var cubismAllocator = new LAppAllocator();
-        var cubismOption = new CubismOption()
-        {
-            LogFunction = Console.WriteLine,
-            LoggingLevel = LAppDefine.CubismLoggingLevel,
-        };
+        var cubismOption = new CubismOption() { Logger = _logger };
         // 上下文在窗口构造时创建并 StartUp: OnLoad 里构造 delegate 后立即加载模型,
         // 因此上下文必须先处于已启动状态.
         _context = CubismContext.Create(cubismAllocator, cubismOption);
@@ -68,23 +70,33 @@ public class Window : GameWindow
             {
                 var model = lapp.Live2dManager.LoadModel(modelDir, modelName);
                 model.ModelMatrix.TranslateX(0.0f);
-                Console.WriteLine($"[Live2D App]model loaded: {Path.Combine(modelDir, modelName)}");
+                _logger.LogInformation(
+                    "[Live2D App]model loaded: {ModelPath}",
+                    Path.Combine(modelDir, modelName)
+                );
             }
             catch (Exception e)
             {
-                Console.WriteLine(
-                    $"[Live2D App]model load failed: {e.GetType().Name}: {e.Message}"
+                _logger.LogError(
+                    e,
+                    "[Live2D App]model load failed: {ErrorType}: {ErrorMessage}",
+                    e.GetType().Name,
+                    e.Message
                 );
             }
         }
         else
         {
-            Console.WriteLine($"[Live2D App]未找到模型, 以空场景启动: {modelName}");
+            _logger.LogWarning("[Live2D App]未找到模型, 以空场景启动: {ModelName}", modelName);
         }
 
         // 高 DPI 或 Retina 下 client 与 framebuffer 尺寸可能不同, 记录一次便于核对口径.
-        Console.WriteLine(
-            $"[Live2D App]window: client={ClientSize.X}x{ClientSize.Y}, framebuffer={FramebufferSize.X}x{FramebufferSize.Y}"
+        _logger.LogInformation(
+            "[Live2D App]window: client={ClientWidth}x{ClientHeight}, framebuffer={FramebufferWidth}x{FramebufferHeight}",
+            ClientSize.X,
+            ClientSize.Y,
+            FramebufferSize.X,
+            FramebufferSize.Y
         );
         ApplyFramebufferViewport();
     }
@@ -107,15 +119,20 @@ public class Window : GameWindow
         {
             // 旧实现此处 throw new Exception(): 既无消息也无错误码, 日志里无从定位.
             // 现在按错误码各记录一次并继续渲染, 避免单帧 GL 错误直接终止宿主.
-            CubismLog.Warning($"[Live2D App]OpenGL error detected: {code} (0x{(int)code:X4}).");
+            CubismContext.CurrentLogger.LogWarning(
+                $"[Live2D App]OpenGL error detected: {code} (0x{(int)code:X4})."
+            );
         }
 
         SwapBuffers();
 
         if (_smokeFrameLimit > 0 && ++_smokeRenderedFrames >= _smokeFrameLimit)
         {
-            Console.WriteLine(
-                $"OPENGL_SMOKE frames={_smokeRenderedFrames} elapsedMs={_smokeStopwatch.ElapsedMilliseconds} glErrors={_reportedGlErrors.Count}"
+            _logger.LogInformation(
+                "OPENGL_SMOKE frames={Frames} elapsedMs={ElapsedMs} glErrors={GlErrors}",
+                _smokeRenderedFrames,
+                _smokeStopwatch.ElapsedMilliseconds,
+                _reportedGlErrors.Count
             );
             Close();
         }
@@ -171,19 +188,26 @@ public class Window : GameWindow
             // 2) GL 资源: 释放进程共享的 offscreen manager(官方 LAppLive2DManager::ReleaseInstance()).
             //    渲染器侧不再负责全局释放 manager, 因此应用退出时这里是唯一的释放点.
             CubismOffscreenManager_OpenGLES2.ReleaseInstance();
-            Console.WriteLine("[Live2D App]CubismOffscreenManager_OpenGLES2.ReleaseInstance()");
+            _logger.LogInformation(
+                "[Live2D App]CubismOffscreenManager_OpenGLES2.ReleaseInstance()"
+            );
 
             // 3) 最后释放上下文(所有权属于创建它的窗口):
-            //    先释放会让 CubismLog 回退到全局默认, 退出阶段的日志被过滤.
+            //    先释放会让框架日志回退到默认记录器, 退出阶段的日志被过滤.
             _context.Dispose();
-            Console.WriteLine("[Live2D App]CubismContext disposed.");
+            _logger.LogInformation("[Live2D App]CubismContext disposed.");
         }
         catch (Exception e)
         {
             // 结束路径中即使 context 已失效也不妨碍进程退出(GL 名字由 OS 回收).
-            Console.WriteLine(
-                $"[Live2D App]release on close failed: {e.GetType().Name}: {e.Message}"
+            _logger.LogError(
+                e,
+                "[Live2D App]release on close failed: {ErrorType}: {ErrorMessage}",
+                e.GetType().Name,
+                e.Message
             );
         }
+
+        _loggerFactory.Dispose();
     }
 }

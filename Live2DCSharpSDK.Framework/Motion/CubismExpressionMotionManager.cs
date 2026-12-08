@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework.Math;
+﻿using Live2DCSharpSDK.Framework.Math;
 using Live2DCSharpSDK.Framework.Model;
 
 namespace Live2DCSharpSDK.Framework.Motion;
@@ -195,7 +195,7 @@ public class CubismExpressionMotionManager : CubismMotionQueueManager
     {
         if (index < 0 || _fadeWeights.Count < 1 || _fadeWeights.Count <= index)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D SDK]Failed to get the fade weight value. The element at that index does not exist."
             );
             return -1;
@@ -213,7 +213,7 @@ public class CubismExpressionMotionManager : CubismMotionQueueManager
     {
         if (index < 0 || _fadeWeights.Count < 1 || _fadeWeights.Count <= index)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D SDK]Failed to set the fade weight value. The element at that index does not exist."
             );
             return;

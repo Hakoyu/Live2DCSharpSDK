@@ -22,6 +22,7 @@ Live2DCSharpSDK 的 **Vulkan 渲染后端**：把 Framework 的 Cubism 渲染器
 | `Silk.NET.Vulkan` | `2.23.0` | Vulkan 绑定 |
 | `Silk.NET.Vulkan.Extensions.EXT` | `2.23.0` | 扩展绑定 |
 | `Silk.NET.Vulkan.Extensions.KHR` | `2.23.0` | 扩展绑定 |
+| `Microsoft.Extensions.Logging.Abstractions` | `10.0.0` | 经 Framework 传递，用于标准 `ILogger` 日志 |
 
 > 换 Vulkan 窗口宿主的实现（`VulkanApi`、交换链创建）由宿主工程提供，不在本包内。
 

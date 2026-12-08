@@ -1,5 +1,6 @@
 using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Core;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Live2DCSharpSDK.Tests.Core;
 
@@ -23,7 +24,7 @@ internal static class CoreTestEnvironment
     {
         ArgumentNullException.ThrowIfNull(allocator);
 
-        CubismOption option = new() { LogFunction = SilentLog, LoggingLevel = LogLevel.Off };
+        CubismOption option = new() { Logger = NullLogger.Instance };
 
         return CubismContext.Create(allocator, option);
     }

@@ -154,7 +154,7 @@ public abstract class LAppDelegate : IDisposable
         Live2dManager?.Dispose();
 
         // 上下文所有权属于创建者(宿主): 这里只解除引用, 不调用 Dispose.
-        // 若在此释放, CubismLog 会立即回退到全局默认(LogLevel.Off), 退出阶段的日志
+        // 若在此释放, 日志会立即回退到默认记录器, 退出阶段的日志
         // (例如 Vulkan 的 shutdown: done 与 vkDestroy* 的 validation 消息)会被静默过滤.
         _context = null;
     }

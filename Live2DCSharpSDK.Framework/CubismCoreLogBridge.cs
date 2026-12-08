@@ -18,7 +18,6 @@ internal static class CubismCoreLogBridge
     /// <param name="message">Core 输出的消息</param>
     internal static void Route(string message)
     {
-        CubismContext context = CubismContext.Current ?? CubismContext.Default;
-        context.LogOutput?.Invoke(message);
+        CubismContext.CurrentLogger.LogInformation("{CoreMessage}", message);
     }
 }

@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Model;
 using Live2DCSharpSDK.Framework.Rendering;
 using Silk.NET.Vulkan;
@@ -67,7 +67,7 @@ public class CubismClippingManager_Vulkan(Vk vk) : CubismClippingManager
         if (buffer.BeginDraw(commandBuffer, 1.0f, 1.0f, 1.0f, 1.0f) is false)
         {
             // 遮罩缓冲区分配失败时为无效目标, 跳过本帧遮罩生成而不是在未开启的渲染通道里提交绘制.
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]mask render target is invalid, skip clipping mask setup."
             );
             return;
@@ -138,7 +138,7 @@ public class CubismClippingManager_Vulkan(Vk vk) : CubismClippingManager
                 // 把遮罩用 RenderTexture 设为 active
                 if (buffer.BeginDraw(commandBuffer, 1.0f, 1.0f, 1.0f, 1.0f) is false)
                 {
-                    CubismLog.Warning(
+                    CubismContext.CurrentLogger.LogWarning(
                         "[Live2D Vulkan]mask render target is invalid, skip clipping mask setup."
                     );
                     return;

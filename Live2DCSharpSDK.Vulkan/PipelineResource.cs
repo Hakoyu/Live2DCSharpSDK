@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Live2DCSharpSDK.Framework;
 using Silk.NET.Core.Native;
 using Silk.NET.Vulkan;
@@ -38,9 +38,9 @@ public class PipelineResource(Vk vk, Device device)
         using var item = assm.GetManifestResourceStream(name);
         if (item == null)
         {
-            // CubismLog.Error 内部会抛异常; 后面的 throw 仅用于让编译器的空值分析确认 item 非空
-            CubismLog.Error("failed to open file! {0}", name);
-            throw new InvalidOperationException($"Embedded shader resource not found: {name}");
+            // 迁移后的 Error 路径会先记录再抛异常.
+            CubismContext.CurrentLogger.LogError("failed to open file! {0}", name);
+            throw new Exception(string.Format("failed to open file! {0}", name));
         }
         using var mem = new MemoryStream();
         item.CopyTo(mem);
@@ -63,7 +63,8 @@ public class PipelineResource(Vk vk, Device device)
                 != Result.Success
             )
             {
-                CubismLog.Error("failed to create shader module!");
+                CubismContext.CurrentLogger.LogError("failed to create shader module!");
+                throw new Exception(string.Format("failed to create shader module!"));
             }
         }
 
@@ -286,7 +287,8 @@ public class PipelineResource(Vk vk, Device device)
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create _pipeline layout!");
+                CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
+                throw new Exception(string.Format("failed to create _pipeline layout!"));
             }
 
             pipelineInfo.Layout = _pipelineLayout[0];
@@ -301,7 +303,8 @@ public class PipelineResource(Vk vk, Device device)
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create graphics _pipeline!");
+                CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
+                throw new Exception(string.Format("failed to create graphics _pipeline!"));
             }
         }
         else
@@ -316,7 +319,8 @@ public class PipelineResource(Vk vk, Device device)
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create _pipeline layout!");
+                CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
+                throw new Exception(string.Format("failed to create _pipeline layout!"));
             }
 
             pipelineInfo.Layout = _pipelineLayout[Blend.Normal];
@@ -332,7 +336,8 @@ public class PipelineResource(Vk vk, Device device)
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create graphics _pipeline!");
+                CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
+                throw new Exception(string.Format("failed to create graphics _pipeline!"));
             }
 
             // 加法
@@ -350,7 +355,8 @@ public class PipelineResource(Vk vk, Device device)
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create _pipeline layout!");
+                CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
+                throw new Exception(string.Format("failed to create _pipeline layout!"));
             }
 
             pipelineInfo.Layout = _pipelineLayout[Blend.Add];
@@ -366,7 +372,8 @@ public class PipelineResource(Vk vk, Device device)
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create graphics _pipeline!");
+                CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
+                throw new Exception(string.Format("failed to create graphics _pipeline!"));
             }
 
             // 乘法
@@ -384,7 +391,8 @@ public class PipelineResource(Vk vk, Device device)
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create _pipeline layout!");
+                CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
+                throw new Exception(string.Format("failed to create _pipeline layout!"));
             }
 
             pipelineInfo.Layout = _pipelineLayout[Blend.Mult];
@@ -400,7 +408,8 @@ public class PipelineResource(Vk vk, Device device)
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create graphics _pipeline!");
+                CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
+                throw new Exception(string.Format("failed to create graphics _pipeline!"));
             }
 
             // 遮罩
@@ -418,7 +427,8 @@ public class PipelineResource(Vk vk, Device device)
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create _pipeline layout!");
+                CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
+                throw new Exception(string.Format("failed to create _pipeline layout!"));
             }
 
             renderingInfo.PColorAttachmentFormats = &format;
@@ -435,7 +445,8 @@ public class PipelineResource(Vk vk, Device device)
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create graphics _pipeline!");
+                CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
+                throw new Exception(string.Format("failed to create graphics _pipeline!"));
             }
         }
 

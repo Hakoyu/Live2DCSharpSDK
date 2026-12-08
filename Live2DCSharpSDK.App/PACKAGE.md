@@ -5,6 +5,7 @@ Live2D Cubism 5 SDK for Native 的 **基础应用层**（`LApp*`）：模型管�
 ## 依赖
 
 - `Live2DCSharpSDK.Framework 0.1.0-preview`（自动还原）
+- `Microsoft.Extensions.Logging.Abstractions 10.0.0`（经 Framework 传递还原）
 - `SkiaSharp 4.157.0`（自动还原）
 
 ## 需要自备原生库

@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Math;
 using Live2DCSharpSDK.Framework.Model;
 using Live2DCSharpSDK.Framework.Rendering;
@@ -1753,15 +1753,15 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
 
         if (!CompileShaderSource(out int vertShader, gl.GL_VERTEX_SHADER, vertShaderSrc))
         {
-            CubismLog.Error("[Live2D OpenGL]Vertex shader compile error!");
-            return 0;
+            CubismContext.CurrentLogger.LogError("[Live2D OpenGL]Vertex shader compile error!");
+            throw new Exception(string.Format("[Live2D OpenGL]Vertex shader compile error!"));
         }
 
         // Create and compile fragment shader.
         if (!CompileShaderSource(out int fragShader, gl.GL_FRAGMENT_SHADER, fragShaderSrc))
         {
-            CubismLog.Error("[Live2D OpenGL]Fragment shader compile error!");
-            return 0;
+            CubismContext.CurrentLogger.LogError("[Live2D OpenGL]Fragment shader compile error!");
+            throw new Exception(string.Format("[Live2D OpenGL]Fragment shader compile error!"));
         }
 
         // Attach vertex shader to program.
@@ -1773,22 +1773,12 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
         // Link program.
         if (!LinkProgram(shaderProgram))
         {
-            CubismLog.Error($"[Live2D OpenGL]Failed to link program: {shaderProgram}");
-
-            if (vertShader != 0)
-            {
-                gl.DeleteShader(vertShader);
-            }
-            if (fragShader != 0)
-            {
-                gl.DeleteShader(fragShader);
-            }
-            if (shaderProgram != 0)
-            {
-                gl.DeleteProgram(shaderProgram);
-            }
-
-            return 0;
+            CubismContext.CurrentLogger.LogError(
+                $"[Live2D OpenGL]Failed to link program: {shaderProgram}"
+            );
+            throw new Exception(
+                string.Format($"[Live2D OpenGL]Failed to link program: {shaderProgram}")
+            );
         }
 
         // Release vertex and fragment shaders.
@@ -1863,13 +1853,19 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
         if (status == gl.GL_FALSE)
         {
             gl.DeleteShader(outShader);
-            CubismLog.Error("[Live2D OpenGL]{0} shader compile error: {1}", typeName, log);
-            return false;
+            CubismContext.CurrentLogger.LogError(
+                "[Live2D OpenGL]{0} shader compile error: {1}",
+                typeName,
+                log
+            );
+            throw new Exception(
+                string.Format("[Live2D OpenGL]{0} shader compile error: {1}", typeName, log)
+            );
         }
 
         if (!string.IsNullOrWhiteSpace(log))
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D OpenGL]{0} shader compile warning (GL_COMPILE_STATUS=OK): {1}",
                 typeName,
                 log
@@ -1894,13 +1890,16 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
 
         if (status == gl.GL_FALSE)
         {
-            CubismLog.Error("[Live2D OpenGL]Program link error: {0}", log);
-            return false;
+            CubismContext.CurrentLogger.LogError("[Live2D OpenGL]Program link error: {0}", log);
+            throw new Exception(string.Format("[Live2D OpenGL]Program link error: {0}", log));
         }
 
         if (!string.IsNullOrWhiteSpace(log))
         {
-            CubismLog.Warning("[Live2D OpenGL]Program link warning (GL_LINK_STATUS=OK): {0}", log);
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D OpenGL]Program link warning (GL_LINK_STATUS=OK): {0}",
+                log
+            );
         }
 
         return true;
@@ -1921,13 +1920,13 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
 
         if (status == gl.GL_FALSE)
         {
-            CubismLog.Error("[Live2D OpenGL]Validate program error: {0}", log);
-            return false;
+            CubismContext.CurrentLogger.LogError("[Live2D OpenGL]Validate program error: {0}", log);
+            throw new Exception(string.Format("[Live2D OpenGL]Validate program error: {0}", log));
         }
 
         if (!string.IsNullOrWhiteSpace(log))
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D OpenGL]Validate program warning (GL_VALIDATE_STATUS=OK): {0}",
                 log
             );

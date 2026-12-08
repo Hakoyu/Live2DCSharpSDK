@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework.Math;
+﻿using Live2DCSharpSDK.Framework.Math;
 using Live2DCSharpSDK.Framework.Model;
 
 namespace Live2DCSharpSDK.Framework.Motion;
@@ -189,9 +189,9 @@ public abstract class ACubismMotion
     {
         if (motionQueueEntry == null)
         {
-            // 官方会调用 CubismLogError 并返回 -1. 本地的 CubismLog.Error 会抛出异常,
+            // 官方会调用 CubismLogError 并返回 -1. 本地的抛出型 Error 路径会终止执行,
             // 为与官方一致, 采取 "返回 -1 并由调用方处理" 的行为, 因此使用 Warning.
-            CubismLog.Warning("[Live2D SDK]motionQueueEntry is null.");
+            CubismContext.CurrentLogger.LogWarning("[Live2D SDK]motionQueueEntry is null.");
             return -1;
         }
 

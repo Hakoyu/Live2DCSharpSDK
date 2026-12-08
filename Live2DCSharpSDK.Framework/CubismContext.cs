@@ -1,12 +1,14 @@
 ﻿using Live2DCSharpSDK.Framework.Core;
 using Live2DCSharpSDK.Framework.Id;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Live2DCSharpSDK.Framework;
 
 /// <summary>
 /// Cubism Framework 的上下文实例.
 ///
-/// 每个实例持有自己的内存分配器, 配置, ID 管理器与日志级别, 因此同一进程内可以有多个
+/// 每个实例持有自己的内存分配器, 配置, ID 管理器与日志记录器, 因此同一进程内可以有多个
 /// 互相独立的上下文. 创建后必须调用 <see cref="StartUp"/> 才能使用, 使用完毕调用
 /// <see cref="Dispose"/> 释放; StartUp 与 Dispose 都是幂等的.
 /// </summary>
@@ -14,19 +16,24 @@ public sealed class CubismContext : IDisposable
 {
     /// <summary>
     /// 全局默认上下文.
-    /// 没有当前上下文(见 <see cref="Current"/>)时, 日志级别与日志输出回落到它;
+    /// 没有当前上下文(见 <see cref="Current"/>)时, 日志记录回落到它;
     /// 它不持有分配器与配置, 需要可用的上下文时请用 <see cref="Create"/> 创建.
     /// </summary>
     public static CubismContext Default { get; } = new();
 
     /// <summary>
-    /// 当前执行上下文(ExecutionContext)关联的 CubismContext.
+    /// 当前执行上下文关联的 CubismContext.
     /// 由 <see cref="StartUp"/> 设置为自身, 由 <see cref="Dispose"/> 恢复为启动前的值;
-    /// 日志层用它实现上下文感知的日志级别与输出.
+    /// 日志层用它实现上下文感知的日志路由.
     /// </summary>
     public static CubismContext? Current => _current.Value;
 
     private static readonly AsyncLocal<CubismContext?> _current = new();
+
+    /// <summary>
+    /// 当前生效的日志记录器.
+    /// </summary>
+    public static ILogger CurrentLogger => (Current ?? Default).Logger;
 
     /// <summary>
     /// ID 管理器.
@@ -45,9 +52,9 @@ public sealed class CubismContext : IDisposable
     private CubismOption? _option;
 
     /// <summary>
-    /// 当前上下文的日志输出级别.
+    /// 当前上下文的日志记录器.
     /// </summary>
-    private LogLevel _logLevel = LogLevel.Off;
+    private ILogger _logger = NullLogger.Instance;
 
     /// <summary>
     /// 是否已启动(StartUp 成功后为 true, Dispose 后为 false).
@@ -58,11 +65,6 @@ public sealed class CubismContext : IDisposable
     /// 是否已 Dispose(防止二次释放的幂等保护).
     /// </summary>
     private bool _disposed;
-
-    /// <summary>
-    /// 显式设置的日志输出函数, 为 null 时回退到配置里的 <see cref="CubismOption.LogFunction"/>.
-    /// </summary>
-    private LogFunction? _logOutput;
 
     /// <summary>
     /// 本上下文成为当前上下文之前的上下文(用于 Dispose 时恢复).
@@ -105,11 +107,19 @@ public sealed class CubismContext : IDisposable
             );
         }
 
+        if (option.Logger is null)
+        {
+            throw new ArgumentNullException(
+                nameof(option.Logger),
+                "CubismContext requires a logger instance."
+            );
+        }
+
         return new CubismContext
         {
             _allocator = allocator,
             _option = option,
-            _logLevel = option.LoggingLevel,
+            _logger = option.Logger,
         };
     }
 
@@ -134,29 +144,23 @@ public sealed class CubismContext : IDisposable
         );
 
     /// <summary>
-    /// 当前上下文的日志输出级别.
-    /// 初值取自 <see cref="CubismOption.LoggingLevel"/>, 之后可以直接改写.
+    /// 当前上下文的日志记录器.
     /// </summary>
-    public LogLevel LogLevel
+    public ILogger Logger
     {
-        get => _logLevel;
-        set => _logLevel = value;
+        get => _logger;
+        set =>
+            _logger = value
+                ?? throw new ArgumentNullException(
+                    nameof(value),
+                    "CubismContext requires a logger instance."
+                );
     }
 
     /// <summary>
     /// 上下文是否已启动.
     /// </summary>
     public bool IsStarted => _isStarted;
-
-    /// <summary>
-    /// 当前上下文的日志输出函数.
-    /// 未显式设置时回退到 <see cref="CubismOption.LogFunction"/>; 设置为 null 表示撤销显式设置.
-    /// </summary>
-    public LogFunction? LogOutput
-    {
-        get => _logOutput ?? _option?.LogFunction;
-        set => _logOutput = value;
-    }
 
     /// <summary>
     /// 启动上下文.
@@ -171,12 +175,12 @@ public sealed class CubismContext : IDisposable
             throw new ObjectDisposedException(nameof(CubismContext));
         }
 
-        // 先成为当前上下文, 启动过程中的日志才能按本上下文的级别与输出函数处理.
+        // 先成为当前上下文, 启动过程中的日志才能使用本上下文的记录器.
         AcquireCurrent();
 
         if (_isStarted)
         {
-            CubismLog.Info("[Live2D SDK]CubismContext.StartUp() is already done.");
+            Logger.LogInformation("[Live2D SDK]CubismContext.StartUp() is already done.");
             return;
         }
 
@@ -188,7 +192,7 @@ public sealed class CubismContext : IDisposable
 
         if (_allocator is null)
         {
-            CubismLog.Warning(
+            Logger.LogWarning(
                 "[Live2D SDK]CubismContext.StartUp() failed, need allocator instance."
             );
             return;
@@ -204,10 +208,14 @@ public sealed class CubismContext : IDisposable
         uint patch = version & 0x0000FFFF;
         uint versionNumber = version;
 
-        CubismLog.Info(
-            $"[Live2D SDK]Cubism Core version: {major:#0}.{minor:0}.{patch:0000} ({versionNumber})"
+        Logger.LogInformation(
+            "[Live2D SDK]Cubism Core version: {Major:#0}.{Minor:0}.{Patch:0000} ({VersionNumber})",
+            major,
+            minor,
+            patch,
+            versionNumber
         );
-        CubismLog.Info("[Live2D SDK]CubismContext.StartUp() is complete.");
+        Logger.LogInformation("[Live2D SDK]CubismContext.StartUp() is complete.");
     }
 
     /// <summary>
@@ -229,8 +237,7 @@ public sealed class CubismContext : IDisposable
         RestoreCurrent();
         _allocator = null;
         _option = null;
-        _logOutput = null;
-        _logLevel = LogLevel.Off;
+        _logger = NullLogger.Instance;
     }
 
     /// <summary>

@@ -82,18 +82,22 @@ public class LAppLive2DManager(LAppDelegate lapp) : IDisposable
     /// <param name="y">画面的 Y 坐标</param>
     public void OnTap(float x, float y)
     {
-        CubismLog.Debug($"[Live2D App]tap point: x:{x:0.00} y:{y:0.00}");
+        CubismContext.CurrentLogger.LogDebug($"[Live2D App]tap point: x:{x:0.00} y:{y:0.00}");
 
         for (int i = 0; i < _models.Count; i++)
         {
             if (_models[i].HitTest(LAppDefine.HitAreaNameHead, x, y))
             {
-                CubismLog.Debug($"[Live2D App]hit area: [{LAppDefine.HitAreaNameHead}]");
+                CubismContext.CurrentLogger.LogDebug(
+                    $"[Live2D App]hit area: [{LAppDefine.HitAreaNameHead}]"
+                );
                 _models[i].SetRandomExpression();
             }
             else if (_models[i].HitTest(LAppDefine.HitAreaNameBody, x, y))
             {
-                CubismLog.Debug($"[Live2D App]hit area: [{LAppDefine.HitAreaNameBody}]");
+                CubismContext.CurrentLogger.LogDebug(
+                    $"[Live2D App]hit area: [{LAppDefine.HitAreaNameBody}]"
+                );
                 _models[i]
                     .StartRandomMotion(
                         LAppDefine.MotionGroupTapBody,
@@ -107,13 +111,13 @@ public class LAppLive2DManager(LAppDelegate lapp) : IDisposable
 
     private void OnFinishedMotion(CubismModel model, ACubismMotion self)
     {
-        CubismLog.Info($"[Live2D App]Motion Finished: {self}");
+        CubismContext.CurrentLogger.LogInformation($"[Live2D App]Motion Finished: {self}");
         MotionFinished?.Invoke(model, self);
     }
 
     private void OnBeganMotion(ACubismMotion self)
     {
-        CubismLog.Info($"[Live2D App]Motion Began: {self}");
+        CubismContext.CurrentLogger.LogInformation($"[Live2D App]Motion Began: {self}");
         MotionBegan?.Invoke(self);
     }
 
@@ -171,7 +175,7 @@ public class LAppLive2DManager(LAppDelegate lapp) : IDisposable
 
     public LAppModel LoadModel(string dir, string name)
     {
-        CubismLog.Debug($"[Live2D App]model load: {name}");
+        CubismContext.CurrentLogger.LogDebug($"[Live2D App]model load: {name}");
 
         // 从 ModelDir[] 中保存的目录名出发,
         // 确定 model3.json 的路径.

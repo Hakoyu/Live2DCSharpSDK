@@ -3,7 +3,8 @@
 [Cubism 5 SDK for Native 5-r.5](https://github.com/Live2D/CubismNativeSamples) 的 C# / .NET 框架层移植：
 Core P/Invoke、模型、动作、物理、特效、数学与渲染抽象（对应仓库 `Live2DCSharpSDK.Framework` 工程）。
 
-- 目标框架：`net10.0`（单目标，无第三方包依赖）
+- 目标框架：`net10.0`（单目标）
+- 日志抽象：`Microsoft.Extensions.Logging.Abstractions 10.0.0`
 - 包内容：托管程序集 + XML 文档 + 本自述文件
 - **不含** Live2D Cubism Core 原生库（见下节）
 
@@ -97,12 +98,37 @@ dotnet add package Live2DCSharpSDK.Framework --version 0.1.0-preview \
 </configuration>
 ```
 
-## 4. 目标框架与依赖
+## 4. 配置日志
+
+`CubismContext` 只依赖 `ILogger` 抽象, 不提供或强制绑定具体日志 provider. 宿主应创建并持有
+`ILoggerFactory`, 将对应 category 的 logger 注入 `CubismOption`：
+
+```csharp
+using Live2DCSharpSDK.Framework;
+using Microsoft.Extensions.Logging;
+
+using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
+    builder.SetMinimumLevel(LogLevel.Information).AddConsole());
+
+CubismOption option = new()
+{
+    Logger = loggerFactory.CreateLogger("Live2DCSharpSDK"),
+};
+
+using CubismContext context = CubismContext.Create(allocator, option);
+context.StartUp();
+```
+
+没有当前 `CubismContext` 时, 日志回退到 `CubismContext.Default`. 默认使用 `NullLogger`;
+宿主可按需设置 `CubismContext.Default.Logger`. 原生 Core 的进程级日志回调会继续路由到
+当前 `CubismContext` 的 logger.
+
+## 5. 目标框架与依赖
 
 | 项目 | 值 |
 | --- | --- |
 | TargetFramework | `net10.0` |
-| 包依赖 | 无（Framework 不引用任何 NuGet 包） |
+| 包依赖 | `Microsoft.Extensions.Logging.Abstractions 10.0.0` |
 | 原生依赖 | `Live2DCubismCore`（自备，见 §2） |
 | 许可 | MIT（C# 移植代码）；Live2D Cubism Core 与模型资产另受 Live2D 许可约束 |
 

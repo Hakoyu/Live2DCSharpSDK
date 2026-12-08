@@ -80,8 +80,10 @@ public class CubismBufferVulkan(Vk vk)
             }
         }
 
-        // 不能用 CubismLog.Error(会抛未类型化异常), 由调用方决定降级还是抛明确异常.
-        CubismLog.Warning("[Live2D Vulkan]failed to find suitable memory type!");
+        // 此处由调用方决定降级还是抛明确异常, 不能直接走抛出型 Error 路径.
+        CubismContext.CurrentLogger.LogWarning(
+            "[Live2D Vulkan]failed to find suitable memory type!"
+        );
         return -1;
     }
 
@@ -106,7 +108,7 @@ public class CubismBufferVulkan(Vk vk)
 
         if (size == 0)
         {
-            CubismLog.Warning("[Live2D Vulkan]create buffer with zero size.");
+            CubismContext.CurrentLogger.LogWarning("[Live2D Vulkan]create buffer with zero size.");
             return false;
         }
 
@@ -120,7 +122,10 @@ public class CubismBufferVulkan(Vk vk)
 
         if (vk.CreateBuffer(device, ref bufferInfo, null, out _buffer) != Result.Success)
         {
-            CubismLog.Warning("[Live2D Vulkan]failed to create buffer ({0} bytes).", size);
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]failed to create buffer ({0} bytes).",
+                size
+            );
             _buffer = default;
             return false;
         }
@@ -148,7 +153,7 @@ public class CubismBufferVulkan(Vk vk)
 
         if (vk.AllocateMemory(device, ref allocInfo, null, out _memory) != Result.Success)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]failed to allocate buffer memory ({0} bytes).",
                 memRequirements.Size
             );
@@ -159,7 +164,7 @@ public class CubismBufferVulkan(Vk vk)
 
         if (vk.BindBufferMemory(device, _buffer, _memory, 0) != Result.Success)
         {
-            CubismLog.Warning("[Live2D Vulkan]failed to bind buffer memory.");
+            CubismContext.CurrentLogger.LogWarning("[Live2D Vulkan]failed to bind buffer memory.");
             Destroy(device);
             return false;
         }
@@ -178,7 +183,7 @@ public class CubismBufferVulkan(Vk vk)
     {
         if (_memory.Handle == 0)
         {
-            CubismLog.Warning("[Live2D Vulkan]map buffer without memory.");
+            CubismContext.CurrentLogger.LogWarning("[Live2D Vulkan]map buffer without memory.");
             return false;
         }
 
@@ -189,7 +194,7 @@ public class CubismBufferVulkan(Vk vk)
 
         if (size != ulong.MaxValue && size > _capacity)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]map size {0} exceeds buffer capacity {1}.",
                 size,
                 _capacity
@@ -206,7 +211,7 @@ public class CubismBufferVulkan(Vk vk)
         {
             // 映射失败时必须让指针保持为空, 否则后续 MemCpy 会写入非法地址.
             _mapped = null;
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]failed to map buffer memory ({0} bytes).",
                 mappedSize
             );
@@ -227,13 +232,15 @@ public class CubismBufferVulkan(Vk vk)
     {
         if (src is null || _mapped is null)
         {
-            CubismLog.Warning("[Live2D Vulkan]memcpy on unmapped or empty buffer.");
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]memcpy on unmapped or empty buffer."
+            );
             return false;
         }
 
         if (size > _mappedSize)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]memcpy size {0} exceeds mapped size {1}.",
                 size,
                 _mappedSize

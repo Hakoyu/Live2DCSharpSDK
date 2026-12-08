@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Live2DCSharpSDK.Framework;
@@ -353,8 +353,8 @@ public class CubismRenderer_Vulkan : CubismRenderer
 
         if (Device.Handle == 0)
         {
-            CubismLog.Error("Device has not been set.");
-            return;
+            CubismContext.CurrentLogger.LogError("Device has not been set.");
+            throw new Exception(string.Format("Device has not been set."));
         }
 
         // 实测: csmGetRenderOrders 的数组长度 = drawableCount + offscreenCount.
@@ -682,7 +682,12 @@ public class CubismRenderer_Vulkan : CubismRenderer
                 != Result.Success
         )
         {
-            CubismLog.Error("[Live2D Vulkan]failed to allocate command buffers!");
+            CubismContext.CurrentLogger.LogError(
+                "[Live2D Vulkan]failed to allocate command buffers!"
+            );
+            throw new Exception(
+                string.Format("[Live2D Vulkan]failed to allocate command buffers!")
+            );
         }
     }
 
@@ -724,7 +729,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
 
             if (stagingOk is false)
             {
-                CubismLog.Warning(
+                CubismContext.CurrentLogger.LogWarning(
                     "[Live2D Vulkan]failed to create vertex staging buffer for drawable {0}.",
                     drawAssign
                 );
@@ -743,7 +748,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
                 is false
             )
             {
-                CubismLog.Warning(
+                CubismContext.CurrentLogger.LogWarning(
                     "[Live2D Vulkan]failed to create vertex buffer for drawable {0}.",
                     drawAssign
                 );
@@ -793,7 +798,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
 
             if (stagingOk is false)
             {
-                CubismLog.Warning(
+                CubismContext.CurrentLogger.LogWarning(
                     "[Live2D Vulkan]failed to create index staging buffer for drawable {0}.",
                     drawAssign
                 );
@@ -813,7 +818,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
                 is false
             )
             {
-                CubismLog.Warning(
+                CubismContext.CurrentLogger.LogWarning(
                     "[Live2D Vulkan]failed to create index buffer for drawable {0}.",
                     drawAssign
                 );
@@ -880,7 +885,8 @@ public class CubismRenderer_Vulkan : CubismRenderer
                 != Result.Success
             )
             {
-                CubismLog.Error("failed to create descriptor pool!");
+                CubismContext.CurrentLogger.LogError("failed to create descriptor pool!");
+                throw new Exception(string.Format("failed to create descriptor pool!"));
             }
         }
 
@@ -939,7 +945,8 @@ public class CubismRenderer_Vulkan : CubismRenderer
                 ) != Result.Success
             )
             {
-                CubismLog.Error("failed to create descriptor set layout!");
+                CubismContext.CurrentLogger.LogError("failed to create descriptor set layout!");
+                throw new Exception(string.Format("failed to create descriptor set layout!"));
             }
         }
 
@@ -1002,7 +1009,8 @@ public class CubismRenderer_Vulkan : CubismRenderer
             {
                 if (_vk.AllocateDescriptorSets(Device, ref allocInfo, ptr1) != Result.Success)
                 {
-                    CubismLog.Error("failed to allocate descriptor sets!");
+                    CubismContext.CurrentLogger.LogError("failed to allocate descriptor sets!");
+                    throw new Exception(string.Format("failed to allocate descriptor sets!"));
                 }
             }
 
@@ -1142,7 +1150,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
 
         if (quadVertexOk is false || quadIndexOk is false)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]failed to create fullscreen quad buffers, offscreen composition disabled."
             );
             indexStaging.Destroy(Device);
@@ -1918,7 +1926,8 @@ public class CubismRenderer_Vulkan : CubismRenderer
     {
         if (_offscreenFrameBuffers == null)
         {
-            CubismLog.Error("offscreenFrameBuffers is null.");
+            CubismContext.CurrentLogger.LogError("offscreenFrameBuffers is null.");
+            throw new Exception(string.Format("offscreenFrameBuffers is null."));
         }
 
         return _offscreenFrameBuffers![index];
@@ -1936,7 +1945,13 @@ public class CubismRenderer_Vulkan : CubismRenderer
         {
             if ((uint)index >= (uint)_offscreenMaskBuffers.Count)
             {
-                CubismLog.Error("[Vulkan] offscreen mask buffer index out of range: {0}", index);
+                CubismContext.CurrentLogger.LogError(
+                    "[Vulkan] offscreen mask buffer index out of range: {0}",
+                    index
+                );
+                throw new Exception(
+                    string.Format("[Vulkan] offscreen mask buffer index out of range: {0}", index)
+                );
             }
 
             return _offscreenMaskBuffers[index];
@@ -1955,7 +1970,10 @@ public class CubismRenderer_Vulkan : CubismRenderer
     {
         if ((uint)index >= (uint)_vertexBuffers.Length || (uint)index >= (uint)_indexBuffers.Length)
         {
-            CubismLog.Warning("[Live2D Vulkan]vertex/index buffer index out of range: {0}.", index);
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]vertex/index buffer index out of range: {0}.",
+                index
+            );
             return false;
         }
 
@@ -2104,7 +2122,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
             )
             {
                 // 降级: 模型 RT 不可用时退回直接绘制到 swapchain, 避免使用无效附件.
-                CubismLog.Warning(
+                CubismContext.CurrentLogger.LogWarning(
                     "[Live2D Vulkan]model render target unavailable, fallback to direct swapchain rendering."
                 );
                 _useModelRenderTarget = false;
@@ -2482,12 +2500,18 @@ public class CubismRenderer_Vulkan : CubismRenderer
         // 越界与所有权检查: 不把 drawable 索引当作 offscreen 使用.
         if ((uint)offscreenIndex >= (uint)_offscreenList.Count)
         {
-            CubismLog.Error(
+            CubismContext.CurrentLogger.LogError(
                 "[Vulkan] offscreenIndex out of range: {0} (offscreenCount={1})",
                 offscreenIndex,
                 _offscreenList.Count
             );
-            return;
+            throw new Exception(
+                string.Format(
+                    "[Vulkan] offscreenIndex out of range: {0} (offscreenCount={1})",
+                    offscreenIndex,
+                    _offscreenList.Count
+                )
+            );
         }
 
         CubismOffscreenRenderTarget_Vulkan offscreen = _offscreenList[offscreenIndex];
@@ -2580,8 +2604,13 @@ public class CubismRenderer_Vulkan : CubismRenderer
         {
             if ((uint)objectIndex >= (uint)_offscreenList.Count)
             {
-                CubismLog.Error("[Vulkan] offscreenIndex out of range: {0}", objectIndex);
-                return;
+                CubismContext.CurrentLogger.LogError(
+                    "[Vulkan] offscreenIndex out of range: {0}",
+                    objectIndex
+                );
+                throw new Exception(
+                    string.Format("[Vulkan] offscreenIndex out of range: {0}", objectIndex)
+                );
             }
             targetParentIndex = Model.GetPartParentPartIndex(
                 Model.GetOffscreenOwnerIndices()[objectIndex]
@@ -2678,8 +2707,13 @@ public class CubismRenderer_Vulkan : CubismRenderer
         int offscreenIndex = offscreen.GetOffscreenIndex();
         if ((uint)offscreenIndex >= (uint)_offscreenDescriptors.Count)
         {
-            CubismLog.Error("[Vulkan] offscreen descriptor missing: {0}", offscreenIndex);
-            return;
+            CubismContext.CurrentLogger.LogError(
+                "[Vulkan] offscreen descriptor missing: {0}",
+                offscreenIndex
+            );
+            throw new Exception(
+                string.Format("[Vulkan] offscreen descriptor missing: {0}", offscreenIndex)
+            );
         }
 
         bool masked = clipContext is { IsUsing: true };
@@ -2938,7 +2972,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
             )
             {
                 // 降级: 快照不可用时调用方退回使用模型纹理作为 binding3.
-                CubismLog.Warning(
+                CubismContext.CurrentLogger.LogWarning(
                     "[Live2D Vulkan]failed to create blend snapshot render target, fallback to model texture."
                 );
                 return false;
@@ -3111,7 +3145,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
                     )
                     {
                         // 降级: 本帧跳过遮罩生成(模型按无遮罩绘制), 下一帧会重新尝试创建.
-                        CubismLog.Warning(
+                        CubismContext.CurrentLogger.LogWarning(
                             "[Live2D Vulkan]recreate clipping mask render target failed ({0}).",
                             i
                         );
@@ -3169,7 +3203,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
                     )
                     {
                         // 降级: 本帧跳过离屏遮罩生成, 下一帧会重新尝试创建.
-                        CubismLog.Warning(
+                        CubismContext.CurrentLogger.LogWarning(
                             "[Live2D Vulkan]recreate offscreen mask render target failed ({0}).",
                             i
                         );

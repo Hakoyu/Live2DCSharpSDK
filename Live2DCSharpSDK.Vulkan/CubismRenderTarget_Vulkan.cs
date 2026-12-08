@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Rendering;
 using Silk.NET.Vulkan;
 
@@ -92,7 +92,7 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
             || _depthImage.IsValid is false
         )
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]begin draw on invalid render target ({0}x{1}).",
                 BufferWidth,
                 BufferHeight
@@ -169,7 +169,9 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
 
         if (_colorImage is null || _colorImage.IsValid is false)
         {
-            CubismLog.Warning("[Live2D Vulkan]end draw on invalid color image.");
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]end draw on invalid color image."
+            );
             return;
         }
 
@@ -204,7 +206,9 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
 
         if (_depthImage is null || _depthImage.IsValid is false)
         {
-            CubismLog.Warning("[Live2D Vulkan]end draw on invalid depth image.");
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]end draw on invalid depth image."
+            );
             return;
         }
 
@@ -264,7 +268,7 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
 
         if (displayBufferWidth == 0 || displayBufferHeight == 0)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]create render target with zero extent ({0}x{1}).",
                 displayBufferWidth,
                 displayBufferHeight
@@ -292,7 +296,7 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
             is false
         )
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]failed to create render target color image ({0}x{1}).",
                 displayBufferWidth,
                 displayBufferHeight
@@ -306,7 +310,7 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
             || _colorImage.CreateSampler(device, 1.0f, 1) is false
         )
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]failed to create render target color image view/sampler ({0}x{1}).",
                 displayBufferWidth,
                 displayBufferHeight
@@ -330,7 +334,7 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
             is false
         )
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]failed to create render target depth image ({0}x{1}).",
                 displayBufferWidth,
                 displayBufferHeight
@@ -349,7 +353,7 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
             is false
         )
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]failed to create render target depth image view ({0}x{1}).",
                 displayBufferWidth,
                 displayBufferHeight
@@ -391,7 +395,9 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
     {
         if (_colorImage is null || _colorImage.IsValid is false)
         {
-            CubismLog.Warning("[Live2D Vulkan]texture image is not available.");
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]texture image is not available."
+            );
             return default;
         }
 
@@ -405,7 +411,7 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
     {
         if (_colorImage is null || _colorImage.IsValid is false)
         {
-            CubismLog.Warning("[Live2D Vulkan]texture view is not available.");
+            CubismContext.CurrentLogger.LogWarning("[Live2D Vulkan]texture view is not available.");
             return default;
         }
 
@@ -419,7 +425,9 @@ public class CubismRenderTarget_Vulkan : CubismRenderTarget
     {
         if (_colorImage is null || _colorImage.IsValid is false)
         {
-            CubismLog.Warning("[Live2D Vulkan]texture sampler is not available.");
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]texture sampler is not available."
+            );
             return default;
         }
 

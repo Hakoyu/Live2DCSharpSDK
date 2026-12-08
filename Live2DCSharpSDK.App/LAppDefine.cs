@@ -1,4 +1,5 @@
 ﻿using Live2DCSharpSDK.Framework;
+using Microsoft.Extensions.Logging;
 
 namespace Live2DCSharpSDK.App;
 
@@ -42,7 +43,7 @@ public static class LAppDefine
     public const bool DebugTouchLogEnable = false;
 
     // Framework 输出日志的级别设置
-    public const LogLevel CubismLoggingLevel = LogLevel.Verbose;
+    public const LogLevel CubismLoggingLevel = LogLevel.Trace;
 
     // 默认渲染目标尺寸(官方 LAppDefine.cpp:71-72)
     // 注: 本移植在示例层未启用 USE_RENDER_TARGET, 仅保持取值与官方一致.

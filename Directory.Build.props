@@ -4,4 +4,8 @@
     <Authors>HKW</Authors>
     <Company>HKW</Company>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
 </Project>

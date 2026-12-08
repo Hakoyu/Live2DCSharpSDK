@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Live2DCSharpSDK.Framework.Core;
 using Live2DCSharpSDK.Framework.Math;
 using Live2DCSharpSDK.Framework.Model;
@@ -522,9 +522,9 @@ public abstract class CubismClippingManager
             {
                 // 输出遮罩限制数量的警告
                 // 官方 release 语义: 仅记录 + 断言 (CSM_ASSERT 在 release 下不生效), 仍继续渲染.
-                // 本地的 CubismLog.Error 会抛异常导致加载中断, 因此这里降级为 Warning.
+                // 本地的抛出型 Error 路径会导致加载中断, 因此这里降级为 Warning.
                 int count = usingClipCount - useClippingMaskMaxCount;
-                CubismLog.Warning(
+                CubismContext.CurrentLogger.LogWarning(
                     "[Live2D SDK]not supported mask count : {0}\n[Details] render texture count: {1}\n, mask count : {2}",
                     count,
                     RenderTextureCount,

@@ -42,6 +42,14 @@
 
 都找不到时输出 Warning 并以空场景启动,不抛异常。
 
+## 日志
+
+Framework 使用 `Microsoft.Extensions.Logging` 抽象, 不绑定具体 provider. 创建
+`CubismContext` 时通过 `CubismOption.Logger` 注入 `ILogger`; `LogTrace` / `LogDebug` /
+`LogInformation` / `LogWarning` / `LogError` 的过滤与输出由宿主 `ILoggerFactory` 决定.
+仓库中的 OpenTK / Silk / Avalonia 宿主配置控制台 provider, WPF 配置 Debug provider,
+并在设置 `LIVE2D_LOG_FILE` 时同时写入文件.
+
 ## 验收模型
 
 冒烟与验收使用的模型: `Haru`、`Mao`、`Ren`(取自官方 [Live2D Cubism SDK](https://www.live2d.com/zh-CHS/sdk/download/native/) `Samples/Resources`)。

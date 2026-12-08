@@ -2,6 +2,7 @@ using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Core;
 using Live2DCSharpSDK.Framework.Id;
 using Live2DCSharpSDK.Tests.Id;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Live2DCSharpSDK.Tests.Context;
@@ -15,25 +16,21 @@ namespace Live2DCSharpSDK.Tests.Context;
 public sealed class CubismContextTests
 {
     /// <summary>
-    /// 测试用的空日志函数, 避免任何路径回落到 Core 日志回调.
-    /// </summary>
-    private static readonly LogFunction _noopLog = static _ => { };
-
-    /// <summary>
     /// Create 绑定传入的分配器与配置, 并沿用配置里的日志级别; 创建本身不启动上下文.
     /// </summary>
     [TestMethod]
     public void Create_BindsAllocatorOptionAndLogLevel()
     {
         TestAllocator allocator = new();
-        CubismOption option = new() { LogFunction = _noopLog, LoggingLevel = LogLevel.Warning };
+        ILogger logger = NullLogger.Instance;
+        CubismOption option = new() { Logger = logger };
 
         CubismContext context = CubismContext.Create(allocator, option);
         try
         {
             Assert.AreSame(allocator, context.Allocator);
             Assert.AreSame(option, context.Option);
-            Assert.AreEqual(LogLevel.Warning, context.LogLevel);
+            Assert.AreSame(logger, context.Logger);
             Assert.IsFalse(context.IsStarted);
             Assert.IsNotNull(context.IdManager);
             Assert.IsFalse(ReferenceEquals(CubismContext.Current, context));
@@ -52,11 +49,24 @@ public sealed class CubismContextTests
     [TestMethod]
     public void Create_WithNullArguments_ThrowsArgumentNullException()
     {
-        CubismOption option = new() { LogFunction = _noopLog, LoggingLevel = LogLevel.Info };
+        CubismOption option = new() { Logger = NullLogger.Instance };
 
         Assert.ThrowsExactly<ArgumentNullException>(() => CubismContext.Create(null!, option));
         Assert.ThrowsExactly<ArgumentNullException>(() =>
             CubismContext.Create(new TestAllocator(), null!)
+        );
+    }
+
+    /// <summary>
+    /// 配置里的 logger 为 null 时拒绝创建上下文.
+    /// </summary>
+    [TestMethod]
+    public void Create_WithNullLogger_ThrowsArgumentNullException()
+    {
+        CubismOption option = new() { Logger = null! };
+
+        Assert.ThrowsExactly<ArgumentNullException>(() =>
+            CubismContext.Create(new TestAllocator(), option)
         );
     }
 
@@ -154,7 +164,7 @@ public sealed class CubismContextTests
     /// <returns>尚未启动的上下文实例</returns>
     private static CubismContext CreateContext()
     {
-        CubismOption option = new() { LogFunction = _noopLog, LoggingLevel = LogLevel.Info };
+        CubismOption option = new() { Logger = NullLogger.Instance };
 
         return CubismContext.Create(new TestAllocator(), option);
     }

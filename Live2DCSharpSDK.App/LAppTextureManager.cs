@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 using SkiaSharp;
 
 namespace Live2DCSharpSDK.App;
@@ -36,7 +36,7 @@ public class LAppTextureManager(LAppDelegate lapp)
 
         if (File.Exists(fileName) is false)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D App]Texture file not found (index {0}): {1}",
                 index,
                 fileName
@@ -49,7 +49,7 @@ public class LAppTextureManager(LAppDelegate lapp)
         var info1 = SKBitmap.DecodeBounds(fileName);
         if (info1.IsEmpty)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D App]Failed to read texture size, not a supported image (index {0}): {1}",
                 index,
                 fileName
@@ -61,7 +61,7 @@ public class LAppTextureManager(LAppDelegate lapp)
         using var image = SKBitmap.Decode(fileName, info1);
         if (image is null)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D App]Failed to decode texture image (index {0}): {1}",
                 index,
                 fileName
@@ -71,7 +71,7 @@ public class LAppTextureManager(LAppDelegate lapp)
 
         if (image.Width <= 0 || image.Height <= 0)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D App]Decoded texture has an invalid size {0}x{1} (index {2}): {3}",
                 image.Width,
                 image.Height,
@@ -84,7 +84,7 @@ public class LAppTextureManager(LAppDelegate lapp)
         var pixels = image.GetPixels();
         if (pixels == IntPtr.Zero)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D App]Decoded texture has no pixel buffer (index {0}): {1}",
                 index,
                 fileName
@@ -118,7 +118,7 @@ public class LAppTextureManager(LAppDelegate lapp)
         uint transparentPixel = 0;
         uint* pixels = &transparentPixel;
 
-        CubismLog.Warning(
+        CubismContext.CurrentLogger.LogWarning(
             "[Live2D App]Use a 1x1 placeholder texture (index {0}): {1}",
             index,
             fileName

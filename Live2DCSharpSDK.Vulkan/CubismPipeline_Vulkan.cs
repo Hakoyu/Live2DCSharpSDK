@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Rendering;
 using Silk.NET.Vulkan;
 
@@ -203,7 +203,7 @@ public class CubismPipeline_Vulkan(Vk vk, Device device) : IDisposable
 
         if (offset != ShaderCount)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Vulkan] CreatePipelines offset mismatch: {0} != {1}",
                 offset,
                 ShaderCount
@@ -243,12 +243,18 @@ public class CubismPipeline_Vulkan(Vk vk, Device device) : IDisposable
         if (_pipelineResource == null || (uint)shaderIndex >= (uint)ShaderCount)
         {
             // 资源索引越界立即检测.
-            CubismLog.Error(
+            CubismContext.CurrentLogger.LogError(
                 "[Vulkan] shaderIndex out of range: {0} (ShaderCount={1})",
                 shaderIndex,
                 ShaderCount
             );
-            return default;
+            throw new Exception(
+                string.Format(
+                    "[Vulkan] shaderIndex out of range: {0} (ShaderCount={1})",
+                    shaderIndex,
+                    ShaderCount
+                )
+            );
         }
 
         return _pipelineResource[shaderIndex].GetPipeline(blendIndex);
@@ -264,12 +270,18 @@ public class CubismPipeline_Vulkan(Vk vk, Device device) : IDisposable
     {
         if (_pipelineResource == null || (uint)shaderIndex >= (uint)ShaderCount)
         {
-            CubismLog.Error(
+            CubismContext.CurrentLogger.LogError(
                 "[Vulkan] shaderIndex out of range: {0} (ShaderCount={1})",
                 shaderIndex,
                 ShaderCount
             );
-            return default;
+            throw new Exception(
+                string.Format(
+                    "[Vulkan] shaderIndex out of range: {0} (ShaderCount={1})",
+                    shaderIndex,
+                    ShaderCount
+                )
+            );
         }
 
         return _pipelineResource[shaderIndex].GetPipelineLayout(blendIndex);

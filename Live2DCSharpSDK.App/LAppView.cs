@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Math;
 
 namespace Live2DCSharpSDK.App;
@@ -105,7 +105,9 @@ public abstract class LAppView(LAppDelegate lapp)
     public void OnTouchesBegan(float pointX, float pointY)
     {
         _touchManager.TouchesBegan(pointX, pointY);
-        CubismLog.Debug($"[Live2D App]touchesBegan x:{pointX:#.##} y:{pointY:#.##}");
+        CubismContext.CurrentLogger.LogDebug(
+            $"[Live2D App]touchesBegan x:{pointX:#.##} y:{pointY:#.##}"
+        );
     }
 
     /// <summary>
@@ -134,7 +136,7 @@ public abstract class LAppView(LAppDelegate lapp)
         // 单击
         float x = _deviceToScreen.TransformX(_touchManager.GetX()); // 获取经过逻辑坐标转换的坐标.
         float y = _deviceToScreen.TransformY(_touchManager.GetY()); // 获取经过逻辑坐标转换的坐标.
-        CubismLog.Debug($"[Live2D App]touchesEnded x:{x:#.##} y:{y:#.##}");
+        CubismContext.CurrentLogger.LogDebug($"[Live2D App]touchesEnded x:{x:#.##} y:{y:#.##}");
         live2DManager.OnTap(x, y);
     }
 

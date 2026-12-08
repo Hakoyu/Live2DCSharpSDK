@@ -163,8 +163,8 @@ public class CubismMoc : IDisposable
 
         if (mocBytes is null || mocBytes.Length == 0)
         {
-            // 官方会输出 CubismLogError 并返回 0 (C# 的 CubismLog.Error 会抛出异常, 因此用 Warning 代替)
-            CubismLog.Warning("Invalid mocBytes or size.");
+            // 官方会输出 CubismLogError 并返回 0. 本地的抛出型 Error 路径会终止执行, 因此用 Warning 代替.
+            CubismContext.CurrentLogger.LogWarning("Invalid mocBytes or size.");
             return 0;
         }
 

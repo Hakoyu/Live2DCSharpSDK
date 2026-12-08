@@ -304,14 +304,16 @@ public abstract class CubismUserModel : IDisposable
     {
         if (modelSetting == null)
         {
-            CubismLog.Warning("Failed to LoadMotion(). Model setting is NULL.");
+            CubismContext.CurrentLogger.LogWarning(
+                "Failed to LoadMotion(). Model setting is NULL."
+            );
             return null;
         }
 
         var fileName = modelSetting.GetMotionFileName(group, index);
         if (string.IsNullOrEmpty(fileName))
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 $"Failed to LoadMotion(). Motion is not found. group={group}, index={index}"
             );
             return null;
@@ -360,11 +362,11 @@ public abstract class CubismUserModel : IDisposable
     {
         if (string.IsNullOrEmpty(buffer))
         {
-            CubismLog.Warning("Failed to LoadMotion(). Buffer is NULL.");
+            CubismContext.CurrentLogger.LogWarning("Failed to LoadMotion(). Buffer is NULL.");
             return null;
         }
 
-        CubismLog.Debug($"[Live2D SDK]load motion: {name}");
+        CubismContext.CurrentLogger.LogDebug($"[Live2D SDK]load motion: {name}");
 
         ACubismMotion motion;
         try
@@ -382,7 +384,7 @@ public abstract class CubismUserModel : IDisposable
             // 官方 CubismMotion::Create 在一致性不一致时返回 NULL, 调用侧 (LAppModel) 会跳过该动作.
             // 本地构造函数会抛异常, 因此在此捕获并转换为 NULL 等价的 null(其他异常不吞掉).
             // 注意: 参数非法, 文件不存在, JSON 损坏等其他异常不予吞掉, 直接向上传播.
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D SDK]failed to load motion (inconsistent): {0} : {1}",
                 name,
                 e.Message

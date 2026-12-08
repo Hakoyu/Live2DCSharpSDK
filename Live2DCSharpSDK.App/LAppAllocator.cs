@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Core;
 
@@ -129,7 +129,7 @@ public class LAppAllocator : ICubismAllocator
             return alignment;
         }
 
-        CubismLog.Warning(
+        CubismContext.CurrentLogger.LogWarning(
             $"LAppAllocator: invalid alignment {alignment}. Fallback to {FallbackAlignment}."
         );
         return FallbackAlignment;
@@ -139,30 +139,10 @@ public class LAppAllocator : ICubismAllocator
     /// 以 Error 级别输出日志, 但不抛出异常.
     /// </summary>
     /// <remarks>
-    /// <see cref="CubismLog.Error"/> 输出日志后必定抛异常,
-    /// 与 ICubismAllocator "分配失败时返回 0" 的契约冲突.
-    /// 因此保持与 CubismLog 相同的输出条件(日志级别), 只省略 throw.
+    /// ICubismAllocator 要求分配失败时返回 0, 因此这里只记录错误.
     /// </remarks>
     private static void LogErrorNoThrow(string message)
     {
-        // 输出条件与 CubismLog 相同(旧实现不等号方向写反, 默认 LoggingLevel 下
-        // 完全不输出错误日志; LogLevel 的数值越大表示严重度越高).
-        // 级别跟随当前上下文(没有当前上下文时用全局默认), 多上下文互不影响.
-        if (LogLevel.Error < CubismLog.LogLevel)
-        {
-            return;
-        }
-
-        string data = $"[CSM] [E] {message}";
-
-        // 输出函数同样按上下文解析: 当前上下文显式设置的输出优先, 没有时回退到 Core 注册的回调.
-        LogFunction? output = CubismContext.Current?.LogOutput;
-        if (output is null)
-        {
-            CubismContext.InvokeCoreLogFunction(data);
-            return;
-        }
-
-        output(data);
+        CubismContext.CurrentLogger.LogError("{Message}", message);
     }
 }

@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     /// 本次运行使用的 Cubism 上下文. 窗口构造时创建, 关闭时由本窗口在完成全部清理后释放.
     /// </summary>
     private CubismContext? _context;
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger<MainWindow> _logger;
 
     /// <summary>
     /// 是否已经输出过窗口/framebuffer 尺寸诊断(只输出一次).
@@ -32,6 +34,15 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         GLControl = new();
+        _loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.SetMinimumLevel(LAppDefine.CubismLoggingLevel).AddDebug();
+            if (LogFilePath is not null)
+            {
+                builder.AddProvider(new FileLoggerProvider(LogFilePath));
+            }
+        });
+        _logger = _loggerFactory.CreateLogger<MainWindow>();
 
         GLControl.SizeChanged += GLControl_Resized;
         GLControl.Render += GLControl_Render;
@@ -40,11 +51,7 @@ public partial class MainWindow : Window
         //CompositionTarget.Rendering += CompositionTarget_Rendering;
 
         var cubismAllocator = new LAppAllocator();
-        var cubismOption = new CubismOption()
-        {
-            LogFunction = Log,
-            LoggingLevel = LAppDefine.CubismLoggingLevel,
-        };
+        var cubismOption = new CubismOption() { Logger = _logger };
         // 上下文在模型加载前创建并 StartUp, 生命周期由本窗口持有, 关闭清理的最后一步才释放.
         _context = CubismContext.Create(cubismAllocator, cubismOption);
         _context.StartUp();
@@ -87,47 +94,18 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// 可选的日志文件路径(环境变量 LIVE2D_LOG_FILE). 设置后每条日志同时追加到该文件.
-    /// 实测: 模型加载完成后, WinExe 宿主进程的 stdout 句柄会失效(Console.WriteLine 抛 "句柄无效"),
-    /// 无控制台场景下后续日志全部丢失; 需要排障时用这个文件兜底.
     /// </summary>
     private static readonly string? LogFilePath = Environment.GetEnvironmentVariable(
         "LIVE2D_LOG_FILE"
     );
 
     /// <summary>
-    /// 日志输出. 以 WinExe(无控制台)启动时, Console.WriteLine 可能因
-    /// "句柄无效"(ERROR_INVALID_HANDLE)而抛出异常, 因此
-    /// 把日志输出包起来, 避免导致进程退出.
+    /// 输出宿主诊断日志.
     /// </summary>
     /// <param name="message">要输出的字符串</param>
-    private static void Log(string message)
+    private void Log(string message)
     {
-        try
-        {
-            Console.WriteLine(message);
-        }
-        catch (Exception e)
-        {
-            // 控制台句柄无效的环境中(例如未重定向启动 WinExe),
-            // 会同时出现 IOException / UnauthorizedAccessException, 因此在此吞掉.
-            System.Diagnostics.Debug.WriteLine(
-                $"{message} (console write failed: {e.GetType().Name})"
-            );
-        }
-
-        if (LogFilePath is null)
-        {
-            return;
-        }
-
-        try
-        {
-            File.AppendAllText(LogFilePath, message + Environment.NewLine);
-        }
-        catch (Exception)
-        {
-            // 日志文件不可写时保持静默, 不影响宿主主流程.
-        }
+        _logger.LogInformation("{Message}", message);
     }
 
     private void GLControl_Render(TimeSpan obj)
@@ -209,7 +187,7 @@ public partial class MainWindow : Window
             context?.MakeNoneCurrent();
 
             // 3) 最后释放上下文(所有权属于创建它的窗口):
-            //    先释放会让 CubismLog 回退到全局默认, 后续 GL 清理与退出日志会被过滤.
+            //    先释放会让框架日志回退到默认记录器, 后续 GL 清理与退出日志会被过滤.
             _context?.Dispose();
             _context = null;
             Log("[Live2D App]CubismContext disposed.");
@@ -224,5 +202,7 @@ public partial class MainWindow : Window
             // 结束路径中即使 context 已失效也不妨碍进程退出.
             Log($"[Live2D App]release on close failed: {ex.GetType().Name}: {ex.Message}");
         }
+
+        _loggerFactory.Dispose();
     }
 }

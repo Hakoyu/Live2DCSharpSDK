@@ -50,6 +50,10 @@
     这里把"原生库不入包"固定成契约，避免将来被 Directory.Build.props 或 Pack=true 误纳入）。
   -->
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="runtimes\win-x64\native\Live2DCubismCore.dll" Link="Live2DCubismCore.dll">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Pack>false</Pack>

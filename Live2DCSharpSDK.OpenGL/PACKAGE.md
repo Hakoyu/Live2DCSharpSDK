@@ -66,7 +66,7 @@ dotnet add package Live2DCSharpSDK.OpenGL --version 0.1.0-preview \
 | --- | --- |
 | TargetFramework | `net10.0` |
 | 包依赖 | `Live2DCSharpSDK.App` `0.1.0-preview`、`Live2DCSharpSDK.Framework` `0.1.0-preview`（两者同版本；App 单独还原，本包直接声明） |
-| NuGet 第三方依赖 | 无直接依赖；`SkiaSharp 4.157.0` 经 `Live2DCSharpSDK.App` 传递还原 |
+| NuGet 第三方依赖 | 无直接依赖；`SkiaSharp 4.157.0` 经 `Live2DCSharpSDK.App` 传递还原，`Microsoft.Extensions.Logging.Abstractions 10.0.0` 经 Framework 传递还原 |
 | 原生依赖 | `Live2DCubismCore`（自备，见 §2） |
 | 许可 | MIT（C# 移植代码）；Live2D Cubism Core 与模型资产另受 Live2D 许可约束 |
 

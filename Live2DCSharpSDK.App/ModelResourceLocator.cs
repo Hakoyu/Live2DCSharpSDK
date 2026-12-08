@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 
 namespace Live2DCSharpSDK.App;
 
@@ -12,7 +12,7 @@ namespace Live2DCSharpSDK.App;
 ///    查找官方 SDK 包中的 <c>CubismSdkForNative-5-r.5/Samples/Resources</c>(一旦找到即采用).
 /// 3. 可执行文件旁边的 <c>Resources</c>(面向发布包).
 ///
-/// 任何位置都找不到时也不抛出异常. 在 <see cref="CubismLog.Warning"/> 中列出尝试过的路径并返回 false,
+/// 任何位置都找不到时也不抛出异常. 通过当前 <see cref="CubismContext"/> 的 logger 列出尝试过的路径并返回 false,
 /// 调用方(宿主)继续以空场景启动.
 /// 即使上级目录不存在, <see cref="Directory.Exists(string)"/> 也只是返回 false,
 /// <see cref="Directory.GetParent(string)"/> 只是按路径文本返回父目录, 因此搜索过程中不会产生 IOException
@@ -88,11 +88,13 @@ public static class ModelResourceLocator
             if (IsModelPresent(envDir, name))
             {
                 dir = envDir;
-                CubismLog.Info($"[Live2D App]已从环境变量解析模型: dir=\"{dir}\", name=\"{name}\"");
+                CubismContext.CurrentLogger.LogInformation(
+                    $"[Live2D App]已从环境变量解析模型: dir=\"{dir}\", name=\"{name}\""
+                );
                 return true;
             }
 
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 $"[Live2D App]{ModelDirEnvName}=\"{envDir}\" 下找不到模型 '{name}', 改试相对搜索."
             );
         }
@@ -102,7 +104,7 @@ public static class ModelResourceLocator
         if (sdkSamples is not null && IsModelPresent(sdkSamples, name))
         {
             dir = sdkSamples;
-            CubismLog.Info(
+            CubismContext.CurrentLogger.LogInformation(
                 $"[Live2D App]已通过 SDK 相对搜索解析模型: dir=\"{dir}\", name=\"{name}\""
             );
             return true;
@@ -114,14 +116,14 @@ public static class ModelResourceLocator
         if (IsModelPresent(localResources, name))
         {
             dir = localResources;
-            CubismLog.Info(
+            CubismContext.CurrentLogger.LogInformation(
                 $"[Live2D App]已从可执行文件旁边的 Resources 解析模型: dir=\"{dir}\", name=\"{name}\""
             );
             return true;
         }
 
         dir = attempted[^1];
-        CubismLog.Warning(
+        CubismContext.CurrentLogger.LogWarning(
             $"[Live2D App]模型 '{name}' 未找到. 已尝试的路径: [{string.Join(" | ", attempted)}]."
                 + "将以空场景启动."
         );
@@ -200,7 +202,7 @@ public static class ModelResourceLocator
                         or System.Security.SecurityException
             )
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 $"[Live2D App]模型搜索起点 \"{path}\" 不合法: {ex.GetType().Name}: {ex.Message}"
             );
             return null;
@@ -227,7 +229,7 @@ public static class ModelResourceLocator
                         or System.Security.SecurityException
             )
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 $"[Live2D App]获取父目录失败 \"{directory}\": {ex.GetType().Name}: {ex.Message}"
             );
             return null;

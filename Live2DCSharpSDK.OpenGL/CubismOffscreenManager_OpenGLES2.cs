@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Rendering;
 
 namespace Live2DCSharpSDK.OpenGL;
@@ -176,7 +176,7 @@ public sealed class CubismOffscreenManager_OpenGLES2
     /// </summary>
     private static void WarnInvalidRenderTarget(uint width, uint height)
     {
-        CubismLog.Warning(
+        CubismContext.CurrentLogger.LogWarning(
             "[Live2D OpenGL]GetOffscreenRenderTarget: failed to create a render target {0}x{1}. "
                 + "The renderer skips drawing into this offscreen.",
             width,

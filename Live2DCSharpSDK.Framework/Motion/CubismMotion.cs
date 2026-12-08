@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Live2DCSharpSDK.Framework.Math;
 using Live2DCSharpSDK.Framework.Model;
 
@@ -660,13 +660,13 @@ public class CubismMotion : ACubismMotion
         //眨眼, 唇形同步的目标数量超过上限时
         if (_eyeBlinkParameterIds.Count > MaxTargetSize)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 $"[Live2D SDK]too many eye blink targets : {_eyeBlinkParameterIds.Count}"
             );
         }
         if (_lipSyncParameterIds.Count > MaxTargetSize)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 $"[Live2D SDK]too many lip sync targets : {_lipSyncParameterIds.Count}"
             );
         }

@@ -115,6 +115,8 @@ public class OpenGlPageControl : OpenGlControlBase
     /// 本次运行使用的 Cubism 上下文, 与 GL 控件同生命周期(初始化时创建, 反初始化时释放).
     /// </summary>
     private CubismContext? _context;
+    private ILoggerFactory? _loggerFactory;
+    private ILogger? _logger;
 
     private string _info = string.Empty;
     private string _status = string.Empty;
@@ -160,15 +162,21 @@ public class OpenGlPageControl : OpenGlControlBase
         private set => SetAndRaise(StatusProperty, ref _status, value);
     }
 
-    private static void CheckError(GlInterface gl)
+    private void CheckError(GlInterface gl)
     {
         int err;
         while ((err = gl.GetError()) != GlConsts.GL_NO_ERROR)
-            Console.WriteLine(err);
+        {
+            _logger?.LogError("OpenGL error: {ErrorCode}", err);
+        }
     }
 
     protected override unsafe void OnOpenGlInit(GlInterface gl)
     {
+        _loggerFactory = LoggerFactory.Create(builder =>
+            builder.SetMinimumLevel(LAppDefine.CubismLoggingLevel).AddSimpleConsole()
+        );
+        _logger = _loggerFactory.CreateLogger<OpenGlPageControl>();
         CheckError(gl);
 
         Info =
@@ -179,11 +187,7 @@ public class OpenGlPageControl : OpenGlControlBase
             // Cubism 上下文与 GL 控件同生命周期: 先创建并 StartUp, 再构造 delegate;
             // 模型加载发生在 delegate 构造之后, 此时上下文必然已启动.
             var cubismAllocator = new LAppAllocator();
-            var cubismOption = new CubismOption()
-            {
-                LogFunction = Console.WriteLine,
-                LoggingLevel = LAppDefine.CubismLoggingLevel,
-            };
+            var cubismOption = new CubismOption() { Logger = _logger };
             _context = CubismContext.Create(cubismAllocator, cubismOption);
             _context.StartUp();
 
@@ -196,10 +200,13 @@ public class OpenGlPageControl : OpenGlControlBase
         }
         catch (Exception e)
         {
-            Console.WriteLine(e);
+            _logger.LogError(e, "Failed to initialize Cubism application");
             // delegate 未构造成功时, 由创建者(本窗口)在这里收尾释放上下文.
             _context?.Dispose();
             _context = null;
+            _loggerFactory.Dispose();
+            _loggerFactory = null;
+            _logger = null;
             Status = $"初期化失敗: {e.Message}";
             return;
         }
@@ -216,7 +223,7 @@ public class OpenGlPageControl : OpenGlControlBase
             }
             catch (Exception e)
             {
-                Console.WriteLine(e);
+                _logger.LogError(e, "Failed to load Cubism model");
                 Status = $"モデル読込失敗: {e.Message}";
             }
         }
@@ -240,13 +247,16 @@ public class OpenGlPageControl : OpenGlControlBase
         //   相当于 LAppLive2DManager::ReleaseInstance() 中的 CubismOffscreenManager_OpenGLES2::ReleaseInstance()).
         // 这里是 GL 上下文为 current 的唯一收尾点, 因此必须在 lapp.Dispose() (= 各 renderer 的释放) 之后调用.
         CubismOffscreenManager_OpenGLES2.ReleaseInstance();
-        Console.WriteLine("[Live2D App]CubismOffscreenManager_OpenGLES2.ReleaseInstance()");
+        _logger?.LogInformation("[Live2D App]CubismOffscreenManager_OpenGLES2.ReleaseInstance()");
 
         // 3) 最后释放上下文(所有权属于创建它的窗口):
-        //    先释放会让 CubismLog 回退到全局默认, 退出阶段的日志被过滤.
+        //    先释放会让框架日志回退到默认记录器, 退出阶段的日志被过滤.
         _context?.Dispose();
         _context = null;
-        Console.WriteLine("[Live2D App]CubismContext disposed.");
+        _logger?.LogInformation("[Live2D App]CubismContext disposed.");
+        _loggerFactory?.Dispose();
+        _loggerFactory = null;
+        _logger = null;
     }
 
     /// <summary>

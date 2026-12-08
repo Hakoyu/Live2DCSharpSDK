@@ -18,25 +18,27 @@ internal class Program : VulkanApi
     /// 本次运行使用的 Cubism 上下文, 由 Main 创建后传入, 退出路径统一释放.
     /// </summary>
     private readonly CubismContext _context;
+    private readonly ILogger _logger;
 
-    public Program(CubismContext context)
+    public Program(CubismContext context, ILogger logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     static void Main(string[] args)
     {
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
+            builder.SetMinimumLevel(LAppDefine.CubismLoggingLevel).AddSimpleConsole()
+        );
+        ILogger logger = loggerFactory.CreateLogger<Program>();
         var cubismAllocator = new LAppAllocator();
-        var cubismOption = new CubismOption()
-        {
-            LogFunction = Console.WriteLine,
-            LoggingLevel = LAppDefine.CubismLoggingLevel,
-        };
+        var cubismOption = new CubismOption() { Logger = logger };
         // 上下文在窗口/模型创建前启动.
         var cubismContext = CubismContext.Create(cubismAllocator, cubismOption);
         cubismContext.StartUp();
 
-        new Program(cubismContext).InitWindow();
+        new Program(cubismContext, logger).InitWindow();
     }
 
     public override unsafe VkNonDispatchableHandle CreateSurface<T>(VkHandle handle, T* handel1)
@@ -96,20 +98,27 @@ internal class Program : VulkanApi
                 try
                 {
                     model = app.Live2dManager.LoadModel(modelDir, modelName);
-                    Console.WriteLine(
-                        $"[Live2D App]model loaded: {Path.Combine(modelDir, modelName)}"
+                    _logger.LogInformation(
+                        "[Live2D App]model loaded: {ModelPath}",
+                        Path.Combine(modelDir, modelName)
                     );
                 }
                 catch (Exception e)
                 {
-                    Console.WriteLine(
-                        $"[Live2D App]model load failed: {e.GetType().Name}: {e.Message}"
+                    _logger.LogError(
+                        e,
+                        "[Live2D App]model load failed: {ErrorType}: {ErrorMessage}",
+                        e.GetType().Name,
+                        e.Message
                     );
                 }
             }
             else
             {
-                Console.WriteLine($"[Live2D App]未检测到模型, 以空场景启动: {modelName}");
+                _logger.LogWarning(
+                    "[Live2D App]未检测到模型, 以空场景启动: {ModelName}",
+                    modelName
+                );
             }
 
             window.Resize += (size) =>
@@ -141,16 +150,21 @@ internal class Program : VulkanApi
                 if (probeOffscreen && ++probeFrames >= 30)
                 {
                     var renderer = model?.Renderer as CubismRenderer_Vulkan;
-                    Console.WriteLine(
-                        $"OFFSCREEN_PROBE offscreens={renderer?.OffscreenCount} draws={renderer?.OffscreenDrawCount}"
+                    _logger.LogInformation(
+                        "OFFSCREEN_PROBE offscreens={Offscreens} draws={Draws}",
+                        renderer?.OffscreenCount,
+                        renderer?.OffscreenDrawCount
                     );
                     window.Close();
                 }
 
                 if (smokeFrameLimit > 0 && ++smokeRenderedFrames >= smokeFrameLimit)
                 {
-                    Console.WriteLine(
-                        $"VULKAN_SMOKE frames={smokeRenderedFrames} elapsedMs={smokeStopwatch.ElapsedMilliseconds} validationErrors={app.VulkanManager.ValidationErrorCount}"
+                    _logger.LogInformation(
+                        "VULKAN_SMOKE frames={Frames} elapsedMs={ElapsedMs} validationErrors={ValidationErrors}",
+                        smokeRenderedFrames,
+                        smokeStopwatch.ElapsedMilliseconds,
+                        app.VulkanManager.ValidationErrorCount
                     );
                     window.Close();
                 }
@@ -166,7 +180,7 @@ internal class Program : VulkanApi
             live2d?.Shutdown();
             window.Dispose();
             _context.Dispose();
-            Console.WriteLine("[Live2D App]CubismContext disposed.");
+            _logger.LogInformation("[Live2D App]CubismContext disposed.");
         }
     }
 }

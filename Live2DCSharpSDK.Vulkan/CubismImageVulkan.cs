@@ -82,8 +82,10 @@ public class CubismImageVulkan(Vk vk)
             }
         }
 
-        // 不能用 CubismLog.Error(会抛未类型化异常), 由调用方决定降级还是抛明确异常.
-        CubismLog.Warning("[Live2D Vulkan]failed to find suitable memory type!");
+        // 此处由调用方决定降级还是抛明确异常, 不能直接走抛出型 Error 路径.
+        CubismContext.CurrentLogger.LogWarning(
+            "[Live2D Vulkan]failed to find suitable memory type!"
+        );
         return -1;
     }
 
@@ -114,7 +116,11 @@ public class CubismImageVulkan(Vk vk)
 
         if (w == 0 || h == 0)
         {
-            CubismLog.Warning("[Live2D Vulkan]create image with zero extent ({0}x{1}).", w, h);
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]create image with zero extent ({0}x{1}).",
+                w,
+                h
+            );
             return false;
         }
 
@@ -140,7 +146,11 @@ public class CubismImageVulkan(Vk vk)
 
         if (vk.CreateImage(device, ref imageInfo, null, out _image) != Result.Success)
         {
-            CubismLog.Warning("[Live2D Vulkan]failed to create image ({0}x{1}).", w, h);
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]failed to create image ({0}x{1}).",
+                w,
+                h
+            );
             _image = default;
             return false;
         }
@@ -168,7 +178,7 @@ public class CubismImageVulkan(Vk vk)
 
         if (vk.AllocateMemory(device, ref allocInfo, null, out _memory) != Result.Success)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D Vulkan]failed to allocate image memory ({0}x{1}, {2} bytes).",
                 w,
                 h,
@@ -181,7 +191,11 @@ public class CubismImageVulkan(Vk vk)
 
         if (vk.BindImageMemory(device, _image, _memory, 0) != Result.Success)
         {
-            CubismLog.Warning("[Live2D Vulkan]failed to bind image memory ({0}x{1}).", w, h);
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]failed to bind image memory ({0}x{1}).",
+                w,
+                h
+            );
             Destroy(device);
             return false;
         }
@@ -208,7 +222,7 @@ public class CubismImageVulkan(Vk vk)
     {
         if (_image.Handle == 0)
         {
-            CubismLog.Warning("[Live2D Vulkan]create view without image.");
+            CubismContext.CurrentLogger.LogWarning("[Live2D Vulkan]create view without image.");
             return false;
         }
 
@@ -223,7 +237,9 @@ public class CubismImageVulkan(Vk vk)
 
         if (vk.CreateImageView(device, ref viewInfo, null, out _view) != Result.Success)
         {
-            CubismLog.Warning("[Live2D Vulkan]failed to create texture image view.");
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]failed to create texture image view."
+            );
             _view = default;
             return false;
         }
@@ -262,7 +278,9 @@ public class CubismImageVulkan(Vk vk)
 
         if (vk.CreateSampler(device, ref samplerInfo, null, out _sampler) != Result.Success)
         {
-            CubismLog.Warning("[Live2D Vulkan]failed to create texture sampler.");
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D Vulkan]failed to create texture sampler."
+            );
             _sampler = default;
             return false;
         }

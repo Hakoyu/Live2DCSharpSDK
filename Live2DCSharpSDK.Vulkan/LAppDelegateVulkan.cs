@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.App;
+﻿using Live2DCSharpSDK.App;
 using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Model;
 using Live2DCSharpSDK.Framework.Rendering;
@@ -99,16 +99,17 @@ public class LAppDelegateVulkan : LAppDelegate
 
             if (maskBufferCount > MaxMaskBufferCount)
             {
-                CubismLog.Warning(
-                    "[Live2D Vulkan]mask groups ({0}) exceed the supported limit of {1} render textures; fallback to {1}.",
+                CubismContext.CurrentLogger.LogWarning(
+                    "[Live2D Vulkan]mask groups ({Groups}) exceed the supported limit of {Limit} render textures; fallback to {Fallback}.",
                     groups,
+                    MaxMaskBufferCount,
                     MaxMaskBufferCount
                 );
                 maskBufferCount = MaxMaskBufferCount;
             }
         }
 
-        CubismLog.Info(
+        CubismContext.CurrentLogger.LogInformation(
             "[Live2D Vulkan]maskBufferCount={0} maskGroups={1} drawables={2} offscreens={3}",
             maskBufferCount,
             groups,
@@ -191,7 +192,9 @@ public class LAppDelegateVulkan : LAppDelegate
         }
 
         _shutdown = true;
-        CubismLog.Debug("[Live2D Vulkan]shutdown: dispose models/renderers, then device/instance.");
+        CubismContext.CurrentLogger.LogDebug(
+            "[Live2D Vulkan]shutdown: dispose models/renderers, then device/instance."
+        );
         var releaseErrors = new List<Exception>();
 
         // 1) 等待 GPU 空闲, 避免销毁仍在使用的命令缓冲与交换链资源.
@@ -232,7 +235,7 @@ public class LAppDelegateVulkan : LAppDelegate
         {
             Interlocked.CompareExchange(ref _activeHost, null, this);
         }
-        CubismLog.Debug("[Live2D Vulkan]shutdown: done.");
+        CubismContext.CurrentLogger.LogDebug("[Live2D Vulkan]shutdown: done.");
 
         if (releaseErrors.Count > 0)
         {
@@ -259,7 +262,10 @@ public class LAppDelegateVulkan : LAppDelegate
             }
             catch (Exception ex)
             {
-                CubismLog.Warning("[Live2D Vulkan]failed to recreate swapchain: {0}", ex.Message);
+                CubismContext.CurrentLogger.LogWarning(
+                    "[Live2D Vulkan]failed to recreate swapchain: {0}",
+                    ex.Message
+                );
                 return true;
             }
 

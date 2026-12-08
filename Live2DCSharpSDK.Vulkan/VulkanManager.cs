@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Live2DCSharpSDK.Framework;
 using Silk.NET.Core;
@@ -189,7 +189,7 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
             Interlocked.Increment(ref _validationErrorCount);
         }
 
-        CubismLog.Debug(
+        CubismContext.CurrentLogger.LogDebug(
             $"validation layer:" + Marshal.PtrToStringAnsi((nint)pCallbackData->PMessage)
         );
 
@@ -224,7 +224,8 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
         // 确认验证层启用时是否可用
         if (EnableValidationLayers && CheckValidationLayerSupport() is false)
         {
-            CubismLog.Error("validation layers requested, but not available!");
+            CubismContext.CurrentLogger.LogError("validation layers requested, but not available!");
+            throw new Exception(string.Format("validation layers requested, but not available!"));
         }
 
         nint applicationName = SilkMarshal.StringToPtr("Live2D");
@@ -570,8 +571,8 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
                 return;
             }
         }
-        CubismLog.Error("can't find depth format!");
-        DepthFormat = depthFormats[0];
+        CubismContext.CurrentLogger.LogError("can't find depth format!");
+        throw new Exception(string.Format("can't find depth format!"));
     }
 
     /// <summary>
@@ -588,7 +589,8 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
 
         if (vk.CreateCommandPool(_device, ref poolInfo, null, out _commandPool) != Result.Success)
         {
-            CubismLog.Error("failed to create graphics command pool!");
+            CubismContext.CurrentLogger.LogError("failed to create graphics command pool!");
+            throw new Exception(string.Format("failed to create graphics command pool!"));
         }
     }
 
@@ -616,7 +618,8 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
         {
             if (vk.TryGetDeviceExtension(_instance, _device, out _khrs) is false)
             {
-                CubismLog.Error("VK_KHR_swapchain extension not found.");
+                CubismContext.CurrentLogger.LogError("VK_KHR_swapchain extension not found.");
+                throw new Exception(string.Format("VK_KHR_swapchain extension not found."));
             }
         }
 
@@ -723,7 +726,10 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
             && status != SwapchainAcquireStatus.RenderAndRecreate
         )
         {
-            CubismLog.Warning("failed to acquire swap chain image: {0}.", result);
+            CubismContext.CurrentLogger.LogWarning(
+                "failed to acquire swap chain image: {0}.",
+                result
+            );
         }
 
         return status;
@@ -764,7 +770,8 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
         }
         else if (result != Result.Success)
         {
-            CubismLog.Error("failed to present swap chain image!");
+            CubismContext.CurrentLogger.LogError("failed to present swap chain image!");
+            throw new Exception(string.Format("failed to present swap chain image!"));
         }
     }
 

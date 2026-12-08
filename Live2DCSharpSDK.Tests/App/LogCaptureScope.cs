@@ -1,6 +1,6 @@
 using Live2DCSharpSDK.Framework;
-using Live2DCSharpSDK.Framework.Core;
 using Live2DCSharpSDK.Tests.Context;
+using Live2DCSharpSDK.Tests.Logging;
 
 namespace Live2DCSharpSDK.Tests.App;
 
@@ -19,12 +19,7 @@ internal sealed class LogCaptureScope : IDisposable
     /// <summary>
     /// 进入作用域前的日志级别.
     /// </summary>
-    private readonly LogLevel _previousLevel;
-
-    /// <summary>
-    /// 进入作用域前的日志输出函数.
-    /// </summary>
-    private readonly LogFunction? _previousOutput;
+    private readonly ILogger _previousLogger;
 
     /// <summary>
     /// 开始捕获日志.
@@ -34,24 +29,24 @@ internal sealed class LogCaptureScope : IDisposable
     {
         _previousCurrent = CubismContextCurrentHook.GetCurrent();
         CubismContextCurrentHook.SetCurrent(null);
-        _previousLevel = CubismContext.Default.LogLevel;
-        _previousOutput = CubismContext.Default.LogOutput;
-        CubismContext.Default.LogLevel = level;
-        CubismContext.Default.LogOutput = Messages.Add;
+        _previousLogger = CubismContext.Default.Logger;
+        _logger = new TestLogger(level);
+        CubismContext.Default.Logger = _logger;
     }
 
+    private readonly TestLogger _logger;
+
     /// <summary>
-    /// 捕获到的日志消息, 格式与 CubismLog 输出一致.
+    /// 捕获到的格式化日志消息.
     /// </summary>
-    public List<string> Messages { get; } = [];
+    public List<string> Messages => _logger.Messages;
 
     /// <summary>
     /// 恢复日志级别, 输出函数与当前上下文.
     /// </summary>
     public void Dispose()
     {
-        CubismContext.Default.LogOutput = _previousOutput;
-        CubismContext.Default.LogLevel = _previousLevel;
+        CubismContext.Default.Logger = _previousLogger;
         CubismContextCurrentHook.SetCurrent(_previousCurrent);
     }
 }

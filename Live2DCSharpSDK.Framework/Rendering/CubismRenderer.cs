@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework.Math;
+﻿using Live2DCSharpSDK.Framework.Math;
 using Live2DCSharpSDK.Framework.Model;
 
 namespace Live2DCSharpSDK.Framework.Rendering;
@@ -189,7 +189,7 @@ public abstract class CubismRenderer
         }
 
         UseHighPrecisionMask = true;
-        CubismLog.Info(
+        CubismContext.CurrentLogger.LogInformation(
             "[Live2D SDK]This model uses a high-resolution mask because it operates in blend mode."
         );
     }

@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Rendering;
 using Silk.NET.Vulkan;
 
@@ -45,7 +45,7 @@ public class CubismOffscreenRenderTarget_Vulkan
                     is false
                 )
                 {
-                    CubismLog.Warning(
+                    CubismContext.CurrentLogger.LogWarning(
                         "[Live2D Vulkan]recreate offscreen render target failed ({0}x{1}).",
                         displayBufferWidth,
                         displayBufferHeight

@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.Framework;
+﻿using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Rendering;
 
 namespace Live2DCSharpSDK.OpenGL;
@@ -268,7 +268,7 @@ public class CubismRenderTarget_OpenGLES2 : CubismRenderTarget
         // 并留下一个未分配存储却仍被视为成功的"不完整 FBO". 因此在调用 GL 之前就拦截.
         if (displayBufferWidth <= 0 || displayBufferHeight <= 0)
         {
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D OpenGL]CreateRenderTarget failed: invalid size {0}x{1}. No framebuffer was created.",
                 displayBufferWidth,
                 displayBufferHeight
@@ -355,15 +355,15 @@ public class CubismRenderTarget_OpenGLES2 : CubismRenderTarget
     /// 输出状态码 / 请求尺寸 / 附件(绑定到 COLOR_ATTACHMENT0 的纹理)以及 GL_MAX_TEXTURE_SIZE.
     /// </summary>
     /// <remarks>
-    /// 既有的 <see cref="CubismLog.Error"/> 在输出后会抛出异常, 因此对以 bool 返回失败的此 API,
+    /// Framework 的抛出型 Error 路径会在输出后抛出异常, 因此对以 bool 返回失败的此 API,
     /// 为不牵连调用方 (绘制循环), 降级为 Warning 输出
-    /// (只降级调用点, 不改变 CubismLog.Error 本体).
+    /// 只在该调用点降级.
     /// </remarks>
     private void ReportIncompleteFramebuffer(int status, int width, int height)
     {
         GL.GetIntegerv(GL.GL_MAX_TEXTURE_SIZE, out int maxTextureSize);
 
-        CubismLog.Warning(
+        CubismContext.CurrentLogger.LogWarning(
             "[Live2D OpenGL]CreateRenderTarget failed: framebuffer is not complete. "
                 + "status=0x{0:X4} ({1}), size={2}x{3}, GL_MAX_TEXTURE_SIZE={4}, "
                 + "attachment=GL_COLOR_ATTACHMENT0<-GL_TEXTURE_2D(id={5}, inherited={6})",

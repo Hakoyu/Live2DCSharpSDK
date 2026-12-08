@@ -1,4 +1,4 @@
-using Live2DCSharpSDK.App;
+﻿using Live2DCSharpSDK.App;
 using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Model;
 using Live2DCSharpSDK.Framework.Rendering;
@@ -80,9 +80,10 @@ public class LAppDelegateOpenGL : LAppDelegate
 
             if (maskBufferCount > MaxMaskBufferCount)
             {
-                CubismLog.Warning(
-                    "[Live2D OpenGL]mask groups ({0}) exceed the supported limit of {1} render textures; fallback to {1}.",
+                CubismContext.CurrentLogger.LogWarning(
+                    "[Live2D OpenGL]mask groups ({Groups}) exceed the supported limit of {Limit} render textures; fallback to {Fallback}.",
                     groups,
+                    MaxMaskBufferCount,
                     MaxMaskBufferCount
                 );
                 maskBufferCount = MaxMaskBufferCount;
@@ -90,7 +91,7 @@ public class LAppDelegateOpenGL : LAppDelegate
         }
 
         // 模型名不由 CubismModel 持有, 因此为便于识别同时输出 drawable / offscreen 数量
-        CubismLog.Info(
+        CubismContext.CurrentLogger.LogInformation(
             "[Live2D OpenGL]maskBufferCount={0} maskGroups={1} drawables={2} offscreens={3}",
             maskBufferCount,
             groups,

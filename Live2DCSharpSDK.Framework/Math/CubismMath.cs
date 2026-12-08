@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 
 namespace Live2DCSharpSDK.Framework.Math;
 
@@ -353,8 +353,8 @@ public static class CubismMath
             || float.IsNaN(divisor)
         )
         {
-            CubismLog.Warning(
-                "[Live2D SDK]dividend: %f, divisor: %f ModF() returns 'NaN'.",
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D SDK]dividend: {Dividend}, divisor: {Divisor} ModF() returns 'NaN'.",
                 dividend,
                 divisor
             );

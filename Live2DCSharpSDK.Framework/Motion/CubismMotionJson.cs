@@ -1,4 +1,4 @@
-namespace Live2DCSharpSDK.Framework.Motion;
+﻿namespace Live2DCSharpSDK.Framework.Motion;
 
 /// <summary>
 /// motion3.json 的一致性校验 (官方 CubismMotionJson::HasConsistency).
@@ -18,7 +18,7 @@ public static class CubismMotionJson
     {
         if (motionObj?.Meta == null || motionObj.Curves == null)
         {
-            CubismLog.Warning("[Live2D SDK]The motion3.json is invalid.");
+            CubismContext.CurrentLogger.LogWarning("[Live2D SDK]The motion3.json is invalid.");
             return false;
         }
 
@@ -35,7 +35,9 @@ public static class CubismMotionJson
 
             if (segments == null)
             {
-                CubismLog.Warning("[Live2D SDK]The curve does not have segments.");
+                CubismContext.CurrentLogger.LogWarning(
+                    "[Live2D SDK]The curve does not have segments."
+                );
                 return false;
             }
 
@@ -70,7 +72,9 @@ public static class CubismMotionJson
                         break;
                     default:
                         // 官方为 CSM_ASSERT(0). C# 侧作为非法数据处理.
-                        CubismLog.Warning("[Live2D SDK]Unknown segment type in motion3.json.");
+                        CubismContext.CurrentLogger.LogWarning(
+                            "[Live2D SDK]Unknown segment type in motion3.json."
+                        );
                         return false;
                 }
 
@@ -81,19 +85,25 @@ public static class CubismMotionJson
         // 数量检查
         if (actualCurveListSize != motionObj.Meta.CurveCount)
         {
-            CubismLog.Warning("[Live2D SDK]The number of curves does not match the metadata.");
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D SDK]The number of curves does not match the metadata."
+            );
             result = false;
         }
 
         if (actualTotalSegmentCount != motionObj.Meta.TotalSegmentCount)
         {
-            CubismLog.Warning("[Live2D SDK]The number of segment does not match the metadata.");
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D SDK]The number of segment does not match the metadata."
+            );
             result = false;
         }
 
         if (actualTotalPointCount != motionObj.Meta.TotalPointCount)
         {
-            CubismLog.Warning("[Live2D SDK]The number of point does not match the metadata.");
+            CubismContext.CurrentLogger.LogWarning(
+                "[Live2D SDK]The number of point does not match the metadata."
+            );
             result = false;
         }
 

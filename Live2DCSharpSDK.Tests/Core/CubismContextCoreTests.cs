@@ -1,6 +1,7 @@
 using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Model;
 using Live2DCSharpSDK.Tests.Id;
+using Live2DCSharpSDK.Tests.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Live2DCSharpSDK.Tests.Core;
@@ -8,7 +9,7 @@ namespace Live2DCSharpSDK.Tests.Core;
 /// <summary>
 /// B3: <see cref="CubismContext"/> 的 StartUp / Dispose 生命周期与 Core 隔离.
 ///
-/// 两个上下文各自 StartUp, Current / Allocator / IdManager / LogLevel 互不串扰;
+/// 两个上下文各自 StartUp, Current / Allocator / IdManager / Logger 互不串扰;
 /// Dispose 其中一个之后, 另一个仍能解析 moc 并正常释放.
 /// 用例只使用 moc3 解析与模型元数据, 不创建 renderer, 不调用任何绘制 API.
 /// 因为会写入进程级的 CubismContext.Current 与 Core 日志回调, 这里显式要求串行执行.
@@ -73,7 +74,7 @@ public sealed class CubismContextCoreTests
                 "Starting the second context must not dispose the first one."
             );
 
-            // Allocator / IdManager / LogLevel 属于各自上下文, 不共享.
+            // Allocator / IdManager / Logger 属于各自上下文, 不共享.
             Assert.AreNotSame(
                 first.Allocator,
                 second.Allocator,
@@ -109,17 +110,19 @@ public sealed class CubismContextCoreTests
                 "The first id manager must not see the second registration."
             );
 
-            first.LogLevel = LogLevel.Warning;
-            second.LogLevel = LogLevel.Verbose;
-            Assert.AreEqual(
-                LogLevel.Warning,
-                first.LogLevel,
-                "The first context must keep its own log level."
+            TestLogger firstLogger = new();
+            TestLogger secondLogger = new();
+            first.Logger = firstLogger;
+            second.Logger = secondLogger;
+            Assert.AreSame(
+                firstLogger,
+                first.Logger,
+                "The first context must keep its own logger."
             );
-            Assert.AreEqual(
-                LogLevel.Verbose,
-                second.LogLevel,
-                "The second context must keep its own log level."
+            Assert.AreSame(
+                secondLogger,
+                second.Logger,
+                "The second context must keep its own logger."
             );
 
             // Dispose 第二个上下文: 第一个仍然可用, Current 恢复为第一个.

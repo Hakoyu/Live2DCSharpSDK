@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Live2DCSharpSDK.App;
 using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Core;
@@ -307,7 +307,7 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
         if (maskBufferCount < 1)
         {
             maskBufferCount = 1;
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D OpenGL]The number of render textures must be an integer greater than or equal to 1. Set the number of render textures to 1."
             );
         }
@@ -602,7 +602,7 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
             }
 
             _warnedOffscreenMaskBufferUnavailable = true;
-            CubismLog.Warning(
+            CubismContext.CurrentLogger.LogWarning(
                 "[Live2D OpenGL]Offscreen clipping mask render target is not available ({0}x{1}). "
                     + "Skip generating clipping masks for offscreens.",
                 (int)(_offscreenClippingManager?.ClippingMaskBufferSize.X ?? 0.0f),
@@ -617,7 +617,7 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
         }
 
         _warnedDrawableMaskBufferUnavailable = true;
-        CubismLog.Warning(
+        CubismContext.CurrentLogger.LogWarning(
             "[Live2D OpenGL]Drawable clipping mask render target is not available ({0}x{1}). "
                 + "Skip generating clipping masks for drawables.",
             (int)(_drawableClippingManager?.ClippingMaskBufferSize.X ?? 0.0f),
@@ -714,7 +714,7 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
         }
 
         _warnedCopyRenderTargetUnavailable = true;
-        CubismLog.Warning(
+        CubismContext.CurrentLogger.LogWarning(
             "[Live2D OpenGL]CopyRenderTarget: destination render target is not available ({0}x{1}). "
                 + "Blend-mode texture copy is skipped.",
             width,
@@ -963,7 +963,7 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
             if (!_warnedModelRenderTargetUnavailable)
             {
                 _warnedModelRenderTargetUnavailable = true;
-                CubismLog.Warning(
+                CubismContext.CurrentLogger.LogWarning(
                     "[Live2D OpenGL]BeforeDrawModelRenderTarget: render target is not available ({0}x{1}). "
                         + "Fall back to drawing the model into the current framebuffer.",
                     _modelRenderTargetWidth,
@@ -1174,8 +1174,11 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
                 AddOffscreen(objectIndex);
                 break;
             default:
-                CubismLog.Error($"[Live2D OpenGL]Unknown drawable type: {objectType}");
-                break;
+                CubismContext.CurrentLogger.LogError(
+                    "[Live2D OpenGL]Unknown drawable type: {ObjectType}",
+                    objectType
+                );
+                throw new Exception($"[Live2D OpenGL]Unknown drawable type: {objectType}");
         }
     }
 
@@ -1389,7 +1392,7 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
             if (!_warnedOffscreenRenderTargetUnavailable)
             {
                 _warnedOffscreenRenderTargetUnavailable = true;
-                CubismLog.Warning(
+                CubismContext.CurrentLogger.LogWarning(
                     "[Live2D OpenGL]AddOffscreen: render target for offscreen {0} is not available ({1}x{2}). "
                         + "Skip drawing into this offscreen.",
                     offscreenIndex,
