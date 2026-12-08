@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Live2DCSharpSDK.Tests.Core;
 
 /// <summary>
-/// B2: <see cref="CubismModel"/> 的释放幂等性 (迁移自 probe-v1).
+/// B2: <see cref="CubismModel"/> 的释放幂等性.
 ///
 /// 修复前 <see cref="CubismModel.Dispose"/> 没有幂等保护, 第二次调用会对同一块 model 内存再次
 /// DeallocateAligned, 也就是 double-free; 修复后 Dispose 只释放一次, 并把 <see cref="CubismModel.Model"/>
@@ -135,7 +135,7 @@ public sealed class CubismModelDisposeCoreTests
 
     /// <summary>
     /// 逐项校验已 Dispose 模型的读访问器安全值与写访问器的 no-op 行为.
-    /// 期望值来自 probe-v1 的实测基线 (修复后行为).
+    /// 期望值来自 Dispose 契约和夹具元数据.
     /// </summary>
     /// <param name="model">已 Dispose 的模型</param>
     /// <param name="fixture">夹具元数据, 仅用于错误消息</param>

@@ -56,14 +56,14 @@ public static class CubismLog
             : CubismContext.Current.LogLevel;
 
     /// <summary>
-    /// 当前生效的日志输出函数: 上下文设置优先, 未设置时回退到 Core 当前注册的回调.
+    /// 当前生效的日志输出函数. 优先使用当前上下文, 否则使用默认上下文.
+    /// 不直接读取 Core 的进程级回调, 避免绕过上下文路由.
     /// </summary>
     /// <returns>日志输出函数, 没有可用输出时返回 null</returns>
     private static LogFunction? ResolveLogOutput()
     {
-        CubismContext? current = CubismContext.Current;
-        CubismContext context = current is null ? CubismContext.Default : current;
-        return context.LogOutput ?? CubismCore.GetLogFunction();
+        CubismContext context = CubismContext.Current ?? CubismContext.Default;
+        return context.LogOutput;
     }
 
     private static void CubismLogPrintln(

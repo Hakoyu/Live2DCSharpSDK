@@ -1,4 +1,5 @@
-﻿using Live2DCSharpSDK.App;
+﻿using System.Diagnostics;
+using Live2DCSharpSDK.App;
 using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.OpenGL;
 using OpenTK.Graphics.OpenGL4;
@@ -22,6 +23,14 @@ public class Window : GameWindow
     /// 已经记录过的 GL 错误码. 同一错误码只记录一次, 避免逐帧刷屏.
     /// </summary>
     private readonly HashSet<ErrorCode> _reportedGlErrors = [];
+    private readonly int _smokeFrameLimit = int.TryParse(
+        Environment.GetEnvironmentVariable("L2D_SMOKE_FRAMES"),
+        out int smokeFrames
+    )
+        ? smokeFrames
+        : 0;
+    private int _smokeRenderedFrames;
+    private readonly Stopwatch _smokeStopwatch = new();
 
     public Window(GameWindowSettings gameWindowSettings, NativeWindowSettings nativeWindowSettings)
         : base(gameWindowSettings, nativeWindowSettings)
@@ -83,6 +92,10 @@ public class Window : GameWindow
     protected override void OnRenderFrame(FrameEventArgs e)
     {
         base.OnRenderFrame(e);
+        if (_smokeFrameLimit > 0 && _smokeStopwatch.IsRunning is false)
+        {
+            _smokeStopwatch.Start();
+        }
 
         // 每帧同步 viewport: 窗口移动/跨显示器切换 DPI 时也不至于沿用旧尺寸.
         ApplyFramebufferViewport();
@@ -98,6 +111,14 @@ public class Window : GameWindow
         }
 
         SwapBuffers();
+
+        if (_smokeFrameLimit > 0 && ++_smokeRenderedFrames >= _smokeFrameLimit)
+        {
+            Console.WriteLine(
+                $"OPENGL_SMOKE frames={_smokeRenderedFrames} elapsedMs={_smokeStopwatch.ElapsedMilliseconds} glErrors={_reportedGlErrors.Count}"
+            );
+            Close();
+        }
     }
 
     protected override void OnResize(ResizeEventArgs e)

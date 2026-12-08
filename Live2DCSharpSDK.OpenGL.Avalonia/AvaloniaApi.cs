@@ -20,6 +20,7 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
     public delegate void Func6(int a, int b, int c, int d, int e);
     public unsafe delegate void Func7(int a, bool* b);
     public unsafe delegate void Func8(int a, int* b);
+    public unsafe delegate void Func13(int a, float* b);
     public delegate void Func9(int a, int b, out int c);
     public delegate bool Func10(int a);
     public delegate void Func11(int a, int b, float c);
@@ -57,6 +58,9 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
     );
     public Func8 GLGetIntegerv = Marshal.GetDelegateForFunctionPointer<Func8>(
         gl.GetProcAddress("glGetIntegerv")
+    );
+    public Func13 GLGetFloatv = Marshal.GetDelegateForFunctionPointer<Func13>(
+        gl.GetProcAddress("glGetFloatv")
     );
     public Func9 GLGetVertexAttribiv = Marshal.GetDelegateForFunctionPointer<Func9>(
         gl.GetProcAddress("glGetVertexAttribiv")
@@ -294,6 +298,12 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
     {
         fixed (int* ptr = data)
             GLGetIntegerv(bit, ptr);
+    }
+
+    public override unsafe void GetFloatv(int bit, float[] data)
+    {
+        fixed (float* ptr = data)
+            GLGetFloatv(bit, ptr);
     }
 
     public override unsafe void GetProgramInfoLog(int index, out string log)

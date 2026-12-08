@@ -90,6 +90,7 @@ public class PipelineResource(Vk vk, Device device)
     {
         var vertShaderModule = CreateShaderModule(device, vertFileName);
         var fragShaderModule = CreateShaderModule(device, fragFileName);
+        byte* mainName = stackalloc byte[] { (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0 };
 
         // 官方 CubismRenderer_Vulkan.cpp:544-551: Copy 与 5.3 以后的 blend 均为单一 pipeline
         _singlePipeline =
@@ -111,7 +112,7 @@ public class PipelineResource(Vk vk, Device device)
             SType = StructureType.PipelineShaderStageCreateInfo,
             Stage = ShaderStageFlags.VertexBit,
             Module = vertShaderModule,
-            PName = (byte*)SilkMarshal.StringToPtr("main"),
+            PName = mainName,
         };
 
         var fragShaderStageInfo = new PipelineShaderStageCreateInfo
@@ -119,7 +120,7 @@ public class PipelineResource(Vk vk, Device device)
             SType = StructureType.PipelineShaderStageCreateInfo,
             Stage = ShaderStageFlags.FragmentBit,
             Module = fragShaderModule,
-            PName = (byte*)SilkMarshal.StringToPtr("main"),
+            PName = mainName,
         };
 
         var shaderStages = stackalloc[] { vertShaderStageInfo, fragShaderStageInfo };

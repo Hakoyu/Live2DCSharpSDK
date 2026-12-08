@@ -16,7 +16,7 @@ public sealed class CubismLogTests
     /// <summary>
     /// 测试用的空日志函数, 避免任何路径回落到 Core 日志回调.
     /// </summary>
-    private static readonly LogFunction s_noopLog = static _ => { };
+    private static readonly LogFunction _noopLog = static _ => { };
 
     /// <summary>
     /// 有当前上下文时, 日志级别读写都落在该上下文, 两个上下文互不影响.
@@ -193,13 +193,68 @@ public sealed class CubismLogTests
     }
 
     /// <summary>
+    /// Core 的固定桥接器必须把消息发送给当前上下文.
+    /// </summary>
+    [TestMethod]
+    public void CoreBridge_RoutesToCurrentContext()
+    {
+        CubismContext? previous = CubismContextCurrentHook.GetCurrent();
+        List<string> firstMessages = [];
+        List<string> secondMessages = [];
+        CubismContext firstContext = CreateContext(LogLevel.Info, firstMessages.Add);
+        CubismContext secondContext = CreateContext(LogLevel.Info, secondMessages.Add);
+        try
+        {
+            CubismContextCurrentHook.SetCurrent(firstContext);
+            CubismCoreLogBridge.Route("first-core-message");
+
+            CubismContextCurrentHook.SetCurrent(secondContext);
+            CubismCoreLogBridge.Route("second-core-message");
+
+            CollectionAssert.AreEqual(new[] { "first-core-message" }, firstMessages);
+            CollectionAssert.AreEqual(new[] { "second-core-message" }, secondMessages);
+        }
+        finally
+        {
+            CubismContextCurrentHook.SetCurrent(previous);
+            firstContext.Dispose();
+            secondContext.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// 没有当前上下文时, Core 日志必须回落到默认上下文.
+    /// </summary>
+    [TestMethod]
+    public void CoreBridge_WithoutCurrentUsesDefaultContext()
+    {
+        CubismContext? previous = CubismContextCurrentHook.GetCurrent();
+        LogFunction? previousOutput = CubismContext.Default.LogOutput;
+        List<string> messages = [];
+        try
+        {
+            CubismContextCurrentHook.SetCurrent(null);
+            CubismContext.Default.LogOutput = messages.Add;
+
+            CubismCoreLogBridge.Route("fallback-core-message");
+
+            CollectionAssert.AreEqual(new[] { "fallback-core-message" }, messages);
+        }
+        finally
+        {
+            CubismContext.Default.LogOutput = previousOutput;
+            CubismContextCurrentHook.SetCurrent(previous);
+        }
+    }
+
+    /// <summary>
     /// 创建一个绑定空分配器与指定日志级别的上下文.
     /// </summary>
     /// <param name="level">日志级别</param>
     /// <returns>尚未启动的上下文实例</returns>
     private static CubismContext CreateContext(LogLevel level)
     {
-        return CreateContext(level, s_noopLog);
+        return CreateContext(level, _noopLog);
     }
 
     /// <summary>

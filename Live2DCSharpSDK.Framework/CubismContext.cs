@@ -24,9 +24,9 @@ public sealed class CubismContext : IDisposable
     /// 由 <see cref="StartUp"/> 设置为自身, 由 <see cref="Dispose"/> 恢复为启动前的值;
     /// 日志层用它实现上下文感知的日志级别与输出.
     /// </summary>
-    public static CubismContext? Current => s_current.Value;
+    public static CubismContext? Current => _current.Value;
 
-    private static readonly AsyncLocal<CubismContext?> s_current = new();
+    private static readonly AsyncLocal<CubismContext?> _current = new();
 
     /// <summary>
     /// ID 管理器.
@@ -180,10 +180,10 @@ public sealed class CubismContext : IDisposable
             return;
         }
 
-        // Core 的日志函数是进程级注册, 每次 StartUp 都会覆盖成当前上下文的回调.
+        // Core 的日志函数是进程级注册, 因此始终注册稳定桥接器, 再由桥接器按当前上下文路由.
         if (_option is not null)
         {
-            CubismCore.SetLogFunction(_option.LogFunction);
+            CubismCore.SetLogFunction(CubismCoreLogBridge.Handler);
         }
 
         if (_allocator is null)
@@ -239,7 +239,7 @@ public sealed class CubismContext : IDisposable
     /// </summary>
     private void AcquireCurrent()
     {
-        CubismContext? previous = s_current.Value;
+        CubismContext? previous = _current.Value;
         if (ReferenceEquals(previous, this))
         {
             return;
@@ -251,7 +251,7 @@ public sealed class CubismContext : IDisposable
             _hasPreviousCurrent = true;
         }
 
-        s_current.Value = this;
+        _current.Value = this;
     }
 
     /// <summary>
@@ -260,9 +260,9 @@ public sealed class CubismContext : IDisposable
     /// </summary>
     private void RestoreCurrent()
     {
-        if (ReferenceEquals(s_current.Value, this))
+        if (ReferenceEquals(_current.Value, this))
         {
-            s_current.Value = _hasPreviousCurrent ? _previousCurrent : null;
+            _current.Value = _hasPreviousCurrent ? _previousCurrent : null;
         }
 
         _previousCurrent = null;

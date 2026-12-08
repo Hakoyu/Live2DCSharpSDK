@@ -289,7 +289,7 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
         GL = gl;
 
         // 每个渲染器持有自己的离屏管理器, 与 GL 上下文一一对应.
-        // 旧实现在这里设置静态 s_defaultApi, 后创建的渲染器会覆盖先创建的 (多上下文污染).
+        // 旧实现在这里设置静态 _defaultApi, 后创建的渲染器会覆盖先创建的 (多上下文污染).
         OffscreenManager = new(gl);
 
         Shader = new(gl);

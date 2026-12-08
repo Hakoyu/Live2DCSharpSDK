@@ -220,7 +220,8 @@ public delegate void NormalizedPhysicsParameterValueGetter(
 /// </summary>
 /// <param name="translation">移动值</param>
 /// <param name="particles">质点列表</param>
-/// <param name="particleIndex"></param>
+/// <param name="currentParticleIndex">当前处理的质点索引</param>
+/// <param name="particleIndex">目标质点在列表中的索引</param>
 /// <param name="isInverted">值是否被反转?</param>
 /// <param name="parentGravity">父级重力</param>
 /// <returns>值</returns>

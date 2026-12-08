@@ -10,7 +10,7 @@ namespace Live2DCSharpSDK.Vulkan;
 public class CubismDeviceInfo_Vulkan
 {
     /// <summary>
-    /// 每个设备的数据(官方 s_deviceInfoList: csmMap&lt;VkDevice, CubismDeviceInfo_Vulkan&gt;)
+    /// 每个设备的数据(官方 _deviceInfoList: csmMap&lt;VkDevice, CubismDeviceInfo_Vulkan&gt;)
     /// </summary>
     private static readonly Dictionary<nint, CubismDeviceInfo_Vulkan> DeviceInfoList = [];
 

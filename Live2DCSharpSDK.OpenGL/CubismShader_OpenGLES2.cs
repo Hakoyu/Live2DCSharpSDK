@@ -904,12 +904,12 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
     /// <summary>
     /// Tegra 对应. 以扩展方式绘制
     /// </summary>
-    internal bool s_extMode;
+    internal bool _extMode;
 
     /// <summary>
     /// 扩展方式的 PA 设置用变量
     /// </summary>
-    internal bool s_extPAMode;
+    internal bool _extPAMode;
 
     /// <summary>
     /// 保存已加载 Shader 程序的变量
@@ -919,7 +919,7 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
     /// <summary>
     /// 单位矩阵 (坐标变换用. 初始化后只读, 避免每次离屏绘制都分配).
     /// </summary>
-    private static readonly CubismMatrix44 s_identityMatrix = CreateIdentityMatrix();
+    private static readonly CubismMatrix44 _identityMatrix = CreateIdentityMatrix();
 
     /// <summary>
     /// 各着色器的已生成标志(用于延迟生成).
@@ -932,7 +932,7 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
     private readonly object _generationLock = new();
 
     /// <summary>
-    /// 创建单位矩阵 (供 s_identityMatrix 初始化使用).
+    /// 创建单位矩阵 (供 _identityMatrix 初始化使用).
     /// </summary>
     /// <returns>已加载单位矩阵的实例</returns>
     private static CubismMatrix44 CreateIdentityMatrix()
@@ -1012,7 +1012,7 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
         {
             vertShaderSrc = gl.IsES2 ? VertShaderSrcSetupMask_ES2 : VertShaderSrcSetupMask_Normal;
             fragShaderSrc = gl.IsES2
-                ? (s_extMode ? FragShaderSrcSetupMaskTegra : FragShaderSrcSetupMask_ES2)
+                ? (_extMode ? FragShaderSrcSetupMaskTegra : FragShaderSrcSetupMask_ES2)
                 : FragShaderSrcSetupMask_Normal;
         }
         else
@@ -1127,7 +1127,7 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
     {
         if (gl.IsES2)
         {
-            if (s_extMode)
+            if (_extMode)
             {
                 return variant switch
                 {
@@ -1655,7 +1655,7 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
         }
 
         // 坐标变换 (单位矩阵, 只读取复用的静态实例)
-        gl.UniformMatrix4fv(shaderSet.UniformMatrixLocation, 1, false, s_identityMatrix.Tr);
+        gl.UniformMatrix4fv(shaderSet.UniformMatrixLocation, 1, false, _identityMatrix.Tr);
 
         // Uniform 变量设置
         float offscreenOpacity = model.GetOffscreenOpacity(offscreenIndex);
@@ -1941,8 +1941,8 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
     /// </summary>
     internal void SetExtShaderMode(bool extMode, bool extPAMode)
     {
-        s_extMode = extMode;
-        s_extPAMode = extPAMode;
+        _extMode = extMode;
+        _extPAMode = extPAMode;
     }
 
     /// <summary>

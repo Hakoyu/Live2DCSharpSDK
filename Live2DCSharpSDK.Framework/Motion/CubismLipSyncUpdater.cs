@@ -6,8 +6,8 @@ namespace Live2DCSharpSDK.Framework.Motion;
 /// 唇形同步的更新处理 (官方 CubismLipSyncUpdater).
 /// </summary>
 /// <remarks>
-/// 本轮不引入 wav 解码, 只提供从外部注入 IParameterProvider 的形式,
-/// 默认使用 ConstantParameterProvider(始终返回 0), App 层不注册.
+/// 当前实现不包含 wav 解码, 由宿主注入 IParameterProvider 提供口型值.
+/// 默认实现 ConstantParameterProvider 始终返回 0, App 层也默认不注册此更新器.
 /// </remarks>
 public class CubismLipSyncUpdater : ICubismUpdater
 {

@@ -1,5 +1,8 @@
 # Live2DCSharpSDK.Vulkan
 
+> 当前 Vulkan 渲染状态仍包含进程级静态字段. 每个进程同时只支持一个
+> `LAppDelegateVulkan` 宿主; 创建第二个宿主会明确失败.
+
 Live2DCSharpSDK 的 **Vulkan 渲染后端**：把 Framework 的 Cubism 渲染器抽象
 （`CubismRenderer`）落地为 Vulkan 实现——实例/物理设备/设备/交换链管理、管线与描述符、
 模型 UBO/顶点缓冲、遮罩与离屏渲染目标，并内嵌 488 个预编译 SPIR-V 着色器

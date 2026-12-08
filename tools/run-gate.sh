@@ -4,7 +4,9 @@
 #
 # 集成门禁依赖仓库外的 verify/ 脚本, 通过环境变量 TEAM_VERIFY_ROOT 定位:
 #   TEAM_VERIFY_ROOT  run-smoke.sh 与 assert-acceptance.py 所在的目录.
-# 未设置时只跑 build + 单元测试, 并明确打印跳过原因; 不假设普通 clone 里有 teams/ 目录.
+#   LIVE2D_GPU_SMOKE  设置为 opengl / vulkan / all 时运行仓库内真实 GPU 冒烟.
+# 未设置外部或内置集成门禁时只跑 build + 单元测试, 并明确打印跳过原因;
+# 不假设普通 clone 里有 teams/ 目录.
 #
 # 环境变量:
 #   LIVE2D_TEST_MODELS  模型夹具根目录, core 档必需 (缺失时 core 档失败, 不跳过).
@@ -25,7 +27,37 @@ bash "$SCRIPT_DIR/run-tests.sh" all
 
 echo "[run-gate] 3/3 integration gate"
 VERIFY_ROOT="${TEAM_VERIFY_ROOT:-}"
+GPU_SMOKE="${LIVE2D_GPU_SMOKE:-}"
+RAN_INTEGRATION=0
+
+case "$GPU_SMOKE" in
+    opengl)
+        bash "$SCRIPT_DIR/run-render-smoke.sh" opengl
+        RAN_INTEGRATION=1
+        ;;
+    vulkan)
+        bash "$SCRIPT_DIR/run-render-smoke.sh" vulkan
+        RAN_INTEGRATION=1
+        ;;
+    all)
+        bash "$SCRIPT_DIR/run-render-smoke.sh" opengl
+        bash "$SCRIPT_DIR/run-render-smoke.sh" vulkan
+        RAN_INTEGRATION=1
+        ;;
+    "")
+        echo "[run-gate] 跳过仓库内 GPU 冒烟: 未设置 LIVE2D_GPU_SMOKE"
+        ;;
+    *)
+        echo "[run-gate] error: LIVE2D_GPU_SMOKE must be opengl, vulkan, or all" >&2
+        exit 1
+        ;;
+esac
+
 if [ -z "$VERIFY_ROOT" ]; then
+    if [ "$RAN_INTEGRATION" -eq 1 ]; then
+        echo "[run-gate] PASS (unit tests + repository GPU smoke)"
+        exit 0
+    fi
     echo "[run-gate] 跳过集成门禁: 未设置 TEAM_VERIFY_ROOT (只跑 build + 单元测试)"
     echo "[run-gate] PASS (unit tests only, integration gate skipped)"
     exit 0
@@ -33,8 +65,6 @@ fi
 
 SMOKE_SCRIPT="$VERIFY_ROOT/run-smoke.sh"
 ACCEPTANCE_SCRIPT="$VERIFY_ROOT/assert-acceptance.py"
-RAN_INTEGRATION=0
-
 if [ -f "$SMOKE_SCRIPT" ]; then
     echo "[run-gate] smoke: $SMOKE_SCRIPT"
     bash "$SMOKE_SCRIPT"

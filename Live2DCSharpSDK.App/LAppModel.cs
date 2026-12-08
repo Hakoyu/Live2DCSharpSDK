@@ -147,7 +147,8 @@ public class LAppModel : CubismUserModel
     /// wav 文件处理器
     /// </summary>
     /// <remarks>
-    /// 本轮不引入 wav 解码, 因此暂不实现; 不注册 CubismLipSyncUpdater 时口型始终无效.
+    /// 当前实现不包含 wav 解码. App 层未注册 CubismLipSyncUpdater 时,
+    /// 口型参数不会由音频驱动.
     /// </remarks>
     //LAppWavFileHandler _wavFileHandler;
 
@@ -192,190 +193,210 @@ public class LAppModel : CubismUserModel
             ModelSettingObjContext.Default.ModelSettingObj
         ) ?? throw new Exception("model3.json error");
 
-        Updating = true;
-        Initialized = false;
-
-        //Cubism Model
-        var path = _modelSetting.FileReferences?.Moc;
-        if (!string.IsNullOrWhiteSpace(path))
+        try
         {
-            path = Path.GetFullPath(Path.Combine(_modelHomeDir, path));
-            if (!File.Exists(path))
+            Updating = true;
+            Initialized = false;
+
+            //Cubism Model
+            var path = _modelSetting.FileReferences?.Moc;
+            if (!string.IsNullOrWhiteSpace(path))
             {
-                throw new Exception("model is null");
-            }
-
-            CubismLog.Debug($"[Live2D App]create model: {path}");
-
-            LoadModel(File.ReadAllBytes(path), _mocConsistency);
-        }
-
-        //Expression
-        if (_modelSetting.FileReferences?.Expressions?.Count > 0)
-        {
-            for (int i = 0; i < _modelSetting.FileReferences.Expressions.Count; i++)
-            {
-                var item = _modelSetting.FileReferences.Expressions[i];
-                string name = item.Name;
-                path = item.File;
-                if (string.IsNullOrWhiteSpace(path))
-                {
-                    continue;
-                }
-
                 path = Path.GetFullPath(Path.Combine(_modelHomeDir, path));
                 if (!File.Exists(path))
                 {
-                    continue;
+                    throw new Exception("model is null");
                 }
 
-                var motion = new CubismExpressionMotion(path, Context);
+                CubismLog.Debug($"[Live2D App]create model: {path}");
 
-                if (_expressions.ContainsKey(name))
+                LoadModel(File.ReadAllBytes(path), _mocConsistency);
+            }
+
+            //Expression
+            if (_modelSetting.FileReferences?.Expressions?.Count > 0)
+            {
+                for (int i = 0; i < _modelSetting.FileReferences.Expressions.Count; i++)
                 {
-                    _expressions[name] = motion;
+                    var item = _modelSetting.FileReferences.Expressions[i];
+                    string name = item.Name;
+                    path = item.File;
+                    if (string.IsNullOrWhiteSpace(path))
+                    {
+                        continue;
+                    }
+
+                    path = Path.GetFullPath(Path.Combine(_modelHomeDir, path));
+                    if (!File.Exists(path))
+                    {
+                        continue;
+                    }
+
+                    var motion = new CubismExpressionMotion(path, Context);
+
+                    if (_expressions.ContainsKey(name))
+                    {
+                        _expressions[name] = motion;
+                    }
+                    else
+                    {
+                        _expressions.Add(name, motion);
+                    }
                 }
-                else
+            }
+
+            //Physics
+            path = _modelSetting.FileReferences?.Physics;
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                path = Path.GetFullPath(Path.Combine(_modelHomeDir, path));
+                if (File.Exists(path))
                 {
-                    _expressions.Add(name, motion);
+                    LoadPhysics(path);
                 }
             }
-        }
 
-        //Physics
-        path = _modelSetting.FileReferences?.Physics;
-        if (!string.IsNullOrWhiteSpace(path))
-        {
-            path = Path.GetFullPath(Path.Combine(_modelHomeDir, path));
-            if (File.Exists(path))
+            //Pose
+            path = _modelSetting.FileReferences?.Pose;
+            if (!string.IsNullOrWhiteSpace(path))
             {
-                LoadPhysics(path);
-            }
-        }
-
-        //Pose
-        path = _modelSetting.FileReferences?.Pose;
-        if (!string.IsNullOrWhiteSpace(path))
-        {
-            path = Path.GetFullPath(Path.Combine(_modelHomeDir, path));
-            if (File.Exists(path))
-            {
-                LoadPose(path);
-            }
-        }
-
-        //EyeBlink
-        if (_modelSetting.IsExistEyeBlinkParameters())
-        {
-            _eyeBlink = new CubismEyeBlink(_modelSetting, Context);
-        }
-
-        LoadBreath();
-
-        //UserData
-        path = _modelSetting.FileReferences?.UserData;
-        if (!string.IsNullOrWhiteSpace(path))
-        {
-            path = Path.GetFullPath(Path.Combine(_modelHomeDir, path));
-            if (File.Exists(path))
-            {
-                LoadUserData(path);
-            }
-        }
-
-        // EyeBlinkIds
-        if (_eyeBlink != null)
-        {
-            _eyeBlinkIds.AddRange(_eyeBlink.ParameterIds);
-        }
-
-        // LipSyncIds
-        if (_modelSetting.IsExistLipSyncParameters())
-        {
-            foreach (var item in _modelSetting.Groups)
-            {
-                if (item.Name == CubismModelSettingJson.LipSync)
+                path = Path.GetFullPath(Path.Combine(_modelHomeDir, path));
+                if (File.Exists(path))
                 {
-                    _lipSyncIds.AddRange(item.Ids);
+                    LoadPose(path);
                 }
             }
-        }
 
-        //Layout
-        Dictionary<string, float> layout = [];
-        _modelSetting.GetLayoutMap(layout);
-        ModelMatrix.SetupFromLayout(layout);
-
-        Model.SaveParameters();
-
-        if (_modelSetting.FileReferences?.Motions?.Count > 0)
-        {
-            foreach (var item in _modelSetting.FileReferences.Motions)
+            //EyeBlink
+            if (_modelSetting.IsExistEyeBlinkParameters())
             {
-                PreloadMotionGroup(item.Key);
+                _eyeBlink = new CubismEyeBlink(_modelSetting, Context);
             }
+
+            LoadBreath();
+
+            //UserData
+            path = _modelSetting.FileReferences?.UserData;
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                path = Path.GetFullPath(Path.Combine(_modelHomeDir, path));
+                if (File.Exists(path))
+                {
+                    LoadUserData(path);
+                }
+            }
+
+            // EyeBlinkIds
+            if (_eyeBlink != null)
+            {
+                _eyeBlinkIds.AddRange(_eyeBlink.ParameterIds);
+            }
+
+            // LipSyncIds
+            if (_modelSetting.IsExistLipSyncParameters())
+            {
+                foreach (var item in _modelSetting.Groups)
+                {
+                    if (item.Name == CubismModelSettingJson.LipSync)
+                    {
+                        _lipSyncIds.AddRange(item.Ids);
+                    }
+                }
+            }
+
+            //Layout
+            Dictionary<string, float> layout = [];
+            _modelSetting.GetLayoutMap(layout);
+            ModelMatrix.SetupFromLayout(layout);
+
+            Model.SaveParameters();
+
+            if (_modelSetting.FileReferences?.Motions?.Count > 0)
+            {
+                foreach (var item in _modelSetting.FileReferences.Motions)
+                {
+                    PreloadMotionGroup(item.Key);
+                }
+            }
+
+            //-----------------------------------------------------------------
+            // 注册更新处理(官方 LAppModel::SetupModel, LAppModel.cpp:158-272)
+            // 执行顺序不由注册顺序决定, 而由 ICubismUpdater 的 executionOrder 决定:
+            //   200 EyeBlink → 300 Expression → 400 Look → 500 Breath → 600 Physics → 700 LipSync → 800 Pose
+            //-----------------------------------------------------------------
+
+            // 表情(官方 LAppModel.cpp:158-159)
+            RegisterUpdater(new CubismExpressionUpdater(_expressionManager));
+
+            // 物理演算(官方 LAppModel.cpp:172-173)
+            if (_physics != null)
+            {
+                _physicsUpdater = new LAppPhysicsUpdater(_physics);
+                RegisterUpdater(_physicsUpdater);
+            }
+
+            // 姿态(官方 LAppModel.cpp:188-189)
+            if (_pose != null)
+            {
+                RegisterUpdater(new CubismPoseUpdater(_pose));
+            }
+
+            // 眨眼(官方 LAppModel.cpp:198-201. 由动作更新过的帧不眨眼)
+            if (_eyeBlink != null)
+            {
+                RegisterUpdater(new CubismEyeBlinkUpdater(() => _motionUpdated, _eyeBlink));
+            }
+
+            // 呼吸(官方 LAppModel.cpp:219-220)
+            RegisterUpdater(new CubismBreathUpdater(_breath));
+
+            // 当前实现不包含 wav 解码, 因此不注册口型同步更新器.
+            // 官方 LAppModel.cpp:249-250 传入 IParameterProvider 并注册到 700 号.
+
+            // 拖拽导致的朝向(对应官方 LAppModel.cpp:255-269, 系数与手写实现一致).
+            _look = CubismLook.Create();
+            _look.SetParameters([
+                new() { ParameterId = IdParamAngleX, FactorX = 30.0f },
+                new() { ParameterId = IdParamAngleY, FactorY = 30.0f },
+                new() { ParameterId = IdParamAngleZ, FactorXY = -30.0f },
+                new() { ParameterId = IdParamBodyAngleX, FactorX = 10.0f },
+                new() { ParameterId = IdParamEyeBallX, FactorX = 1.0f },
+                new() { ParameterId = IdParamEyeBallY, FactorY = 1.0f },
+            ]);
+            RegisterUpdater(new CubismLookUpdater(_look, _dragManager));
+
+            // 注册后排序(官方 LAppModel.cpp:272. 即使忘记, OnLateUpdate 也会自动排序)
+            _updateScheduler.SortUpdatableList();
+
+            _motionManager.StopAllMotions();
+
+            Updating = false;
+            Initialized = true;
+            if (Renderer != null)
+            {
+                DeleteRenderer();
+            }
+            Renderer = lapp.CreateRenderer(Model);
+
+            SetupTextures();
         }
-
-        //-----------------------------------------------------------------
-        // 注册更新处理(官方 LAppModel::SetupModel, LAppModel.cpp:158-272)
-        // 执行顺序不由注册顺序决定, 而由 ICubismUpdater 的 executionOrder 决定:
-        //   200 EyeBlink → 300 Expression → 400 Look → 500 Breath → 600 Physics → 700 LipSync → 800 Pose
-        //-----------------------------------------------------------------
-
-        // 表情(官方 LAppModel.cpp:158-159)
-        RegisterUpdater(new CubismExpressionUpdater(_expressionManager));
-
-        // 物理演算(官方 LAppModel.cpp:172-173)
-        if (_physics != null)
+        catch (Exception loadException)
         {
-            _physicsUpdater = new LAppPhysicsUpdater(_physics);
-            RegisterUpdater(_physicsUpdater);
+            try
+            {
+                Dispose();
+            }
+            catch (Exception cleanupException)
+            {
+                throw new AggregateException(
+                    "Failed to initialize the model and release its partial resources.",
+                    loadException,
+                    cleanupException
+                );
+            }
+
+            throw;
         }
-
-        // 姿态(官方 LAppModel.cpp:188-189)
-        if (_pose != null)
-        {
-            RegisterUpdater(new CubismPoseUpdater(_pose));
-        }
-
-        // 眨眼(官方 LAppModel.cpp:198-201. 由动作更新过的帧不眨眼)
-        if (_eyeBlink != null)
-        {
-            RegisterUpdater(new CubismEyeBlinkUpdater(() => _motionUpdated, _eyeBlink));
-        }
-
-        // 呼吸(官方 LAppModel.cpp:219-220)
-        RegisterUpdater(new CubismBreathUpdater(_breath));
-
-        // 不注册口型同步: 本轮不引入 wav 解码, 口型值恒为 0.
-        // 官方 LAppModel.cpp:249-250 传入 IParameterProvider 并注册到 700 号.
-
-        // 拖拽导致的朝向(对应官方 LAppModel.cpp:255-269, 系数与手写实现一致).
-        _look = CubismLook.Create();
-        _look.SetParameters([
-            new() { ParameterId = IdParamAngleX, FactorX = 30.0f },
-            new() { ParameterId = IdParamAngleY, FactorY = 30.0f },
-            new() { ParameterId = IdParamAngleZ, FactorXY = -30.0f },
-            new() { ParameterId = IdParamBodyAngleX, FactorX = 10.0f },
-            new() { ParameterId = IdParamEyeBallX, FactorX = 1.0f },
-            new() { ParameterId = IdParamEyeBallY, FactorY = 1.0f },
-        ]);
-        RegisterUpdater(new CubismLookUpdater(_look, _dragManager));
-
-        // 注册后排序(官方 LAppModel.cpp:272. 即使忘记, OnLateUpdate 也会自动排序)
-        _updateScheduler.SortUpdatableList();
-
-        _motionManager.StopAllMotions();
-
-        Updating = false;
-        Initialized = true;
-        if (Renderer != null)
-        {
-            DeleteRenderer();
-        }
-        Renderer = lapp.CreateRenderer(Model);
-
-        SetupTextures();
     }
 
     /// <summary>
@@ -384,27 +405,58 @@ public class LAppModel : CubismUserModel
     /// </summary>
     public override void Dispose()
     {
-        // --- 先释放 App 侧的资源 ---
-        _motions.Clear();
-        _expressions.Clear();
+        var releaseErrors = new List<Exception>();
 
-        // model3.json 中没有 Motions 的模型(例如大肥鱼)也不抛出异常
-        if (_modelSetting.FileReferences?.Motions?.Count > 0)
+        try
         {
-            foreach (var item in _modelSetting.FileReferences.Motions)
+            // --- 先释放 App 侧的资源 ---
+            _motions.Clear();
+            _expressions.Clear();
+
+            // model3.json 中没有 Motions 的模型(例如大肥鱼)也不抛出异常
+            if (_modelSetting.FileReferences?.Motions?.Count > 0)
             {
-                ReleaseMotionGroup(item.Key);
+                foreach (var item in _modelSetting.FileReferences.Motions)
+                {
+                    ReleaseMotionGroup(item.Key);
+                }
             }
-        }
 
-        foreach (var item in Textures)
+            foreach (var item in Textures.ToArray())
+            {
+                try
+                {
+                    _lapp.TextureManager.ReleaseTexture(item);
+                }
+                catch (Exception ex)
+                {
+                    releaseErrors.Add(ex);
+                }
+            }
+            Textures.Clear();
+        }
+        catch (Exception ex)
         {
-            _lapp.TextureManager.ReleaseTexture(item);
+            releaseErrors.Add(ex);
         }
-        Textures.Clear();
 
-        // --- 最后释放基类(_updateScheduler / _moc / Renderer) ---
-        base.Dispose();
+        try
+        {
+            // --- 最后释放基类(_updateScheduler / _moc / Renderer) ---
+            base.Dispose();
+        }
+        catch (Exception ex)
+        {
+            releaseErrors.Add(ex);
+        }
+
+        if (releaseErrors.Count > 0)
+        {
+            throw new AggregateException(
+                "Failed to release one or more model resources.",
+                releaseErrors
+            );
+        }
     }
 
     public void LoadBreath()
@@ -694,9 +746,7 @@ public class LAppModel : CubismUserModel
         string voice = item.Sound;
         if (!string.IsNullOrWhiteSpace(voice))
         {
-            //string path = voice;
-            //path = _modelHomeDir + path;
-            // wav 解码不在本轮范围内, 因此不调用 _wavFileHandler.Start(path).
+            // 当前实现不包含音频播放; 动作仍可正常启动.
         }
 
         CubismLog.Debug($"[Live2D App]start motion: [{group}_{no}]");
@@ -860,7 +910,7 @@ public class LAppModel : CubismUserModel
         for (int i = 0; i < list.Count; i++)
         {
             string voice = list[i].Sound;
-            //TODO Voice
+            // 当前实现不持有音频播放器, 因此没有需要释放的语音资源.
         }
     }
 

@@ -12,6 +12,7 @@ public class LAppDelegateVulkan : LAppDelegate
     /// 每个模型的 mask buffer 张数上限(4 张 = 最多 128 组, 与 OpenGL 侧一致)
     /// </summary>
     private const int MaxMaskBufferCount = 4;
+    private static LAppDelegateVulkan? _activeHost;
 
     public readonly VulkanApi _api;
     public readonly Vk _vk;
@@ -24,29 +25,42 @@ public class LAppDelegateVulkan : LAppDelegate
 
     public LAppDelegateVulkan(VulkanApi api)
     {
-        _api = api;
-        _vk = Vk.GetApi();
+        if (Interlocked.CompareExchange(ref _activeHost, this, null) is not null)
+        {
+            throw new InvalidOperationException("Only one Vulkan host is supported in a process.");
+        }
 
-        VulkanManager = new VulkanManager(this, _vk, _api);
-        VulkanManager.Initialize();
+        try
+        {
+            _api = api;
+            _vk = Vk.GetApi();
 
-        var swapchainManager = VulkanManager.SwapchainManager;
-        // 向渲染器传递 vulkanManager 的变量
-        CubismRenderer_Vulkan.SetConstantSettings(
-            VulkanManager.Device,
-            VulkanManager.PhysicalDevice,
-            VulkanManager.CommandPool,
-            VulkanManager.GraphicQueue,
-            swapchainManager.Extent,
-            swapchainManager.SwapchainFormat,
-            VulkanManager.SurfaceFormat,
-            VulkanManager.GetSwapchainImage(),
-            VulkanManager.GetSwapchainImageView(),
-            VulkanManager.DepthFormat
-        );
+            VulkanManager = new VulkanManager(this, _vk, _api);
+            VulkanManager.Initialize();
 
-        View = new LAppViewVulkan(this);
-        InitApp();
+            var swapchainManager = VulkanManager.SwapchainManager;
+            // 向渲染器传递 vulkanManager 的变量
+            CubismRenderer_Vulkan.SetConstantSettings(
+                VulkanManager.Device,
+                VulkanManager.PhysicalDevice,
+                VulkanManager.CommandPool,
+                VulkanManager.GraphicQueue,
+                swapchainManager.Extent,
+                swapchainManager.SwapchainFormat,
+                VulkanManager.SurfaceFormat,
+                VulkanManager.GetSwapchainImage(),
+                VulkanManager.GetSwapchainImageView(),
+                VulkanManager.DepthFormat
+            );
+
+            View = new LAppViewVulkan(this);
+            InitApp();
+        }
+        catch
+        {
+            Interlocked.CompareExchange(ref _activeHost, null, this);
+            throw;
+        }
     }
 
     public new void Resize()
@@ -154,9 +168,15 @@ public class LAppDelegateVulkan : LAppDelegate
 
     public override bool RunPre()
     {
-        VulkanManager.UpdateDrawFrame();
+        SwapchainAcquireStatus status = VulkanManager.UpdateDrawFrame();
 
-        return RecreateSwapchain();
+        return status switch
+        {
+            SwapchainAcquireStatus.Render => false,
+            SwapchainAcquireStatus.RenderAndRecreate => false,
+            SwapchainAcquireStatus.SkipAndRecreate => RecreateSwapchain(),
+            _ => true,
+        };
     }
 
     /// <summary>
@@ -172,21 +192,55 @@ public class LAppDelegateVulkan : LAppDelegate
 
         _shutdown = true;
         CubismLog.Debug("[Live2D Vulkan]shutdown: dispose models/renderers, then device/instance.");
+        var releaseErrors = new List<Exception>();
 
         // 1) 等待 GPU 空闲, 避免销毁仍在使用的命令缓冲与交换链资源.
         if (VulkanManager.Device.Handle != 0)
         {
-            _vk.DeviceWaitIdle(VulkanManager.Device);
+            try
+            {
+                _vk.DeviceWaitIdle(VulkanManager.Device);
+            }
+            catch (Exception ex)
+            {
+                releaseErrors.Add(ex);
+            }
         }
 
         // 2) 释放模型: 依次释放纹理(TextureInfoVulkan)与渲染器(CubismRenderer_Vulkan),
         //    渲染器释放时会把 CubismDeviceInfo 的引用计数减到 0.
-        base.Dispose();
+        try
+        {
+            base.Dispose();
+        }
+        catch (Exception ex)
+        {
+            releaseErrors.Add(ex);
+        }
 
         // 3) 释放设备侧资源: 交换链 -> 命令池 -> 管线/离屏(ReleaseAllDeviceInfo 作为兜底)
         //    -> 设备 -> surface -> instance.
-        VulkanManager.Dispose();
+        try
+        {
+            VulkanManager.Dispose();
+        }
+        catch (Exception ex)
+        {
+            releaseErrors.Add(ex);
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _activeHost, null, this);
+        }
         CubismLog.Debug("[Live2D Vulkan]shutdown: done.");
+
+        if (releaseErrors.Count > 0)
+        {
+            throw new AggregateException(
+                "Failed to release one or more Vulkan host resources.",
+                releaseErrors
+            );
+        }
     }
 
     private bool RecreateSwapchain()
@@ -199,7 +253,16 @@ public class LAppDelegateVulkan : LAppDelegate
                 return true;
             }
 
-            VulkanManager.RecreateSwapchain();
+            try
+            {
+                VulkanManager.RecreateSwapchain();
+            }
+            catch (Exception ex)
+            {
+                CubismLog.Warning("[Live2D Vulkan]failed to recreate swapchain: {0}", ex.Message);
+                return true;
+            }
+
             CubismRenderer_Vulkan.UpdateSwapchainVariable(
                 VulkanManager.SwapchainManager.Extent,
                 VulkanManager.GetSwapchainImage(),

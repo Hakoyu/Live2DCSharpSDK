@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Live2DCSharpSDK.App;
 using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Vulkan;
@@ -121,15 +122,35 @@ internal class Program : VulkanApi
             // 输出格式固定, 与既有的验收流程保持一致.
             int probeFrames = 0;
             bool probeOffscreen = Environment.GetEnvironmentVariable("L2D_PROBE_OFFSCREEN") == "1";
+            int smokeFrameLimit = int.TryParse(
+                Environment.GetEnvironmentVariable("L2D_SMOKE_FRAMES"),
+                out int smokeFrames
+            )
+                ? smokeFrames
+                : 0;
+            int smokeRenderedFrames = 0;
+            var smokeStopwatch = new Stopwatch();
             window.Render += (time) =>
             {
                 app.Run((float)time);
+                if (smokeFrameLimit > 0 && smokeStopwatch.IsRunning is false)
+                {
+                    smokeStopwatch.Start();
+                }
 
                 if (probeOffscreen && ++probeFrames >= 30)
                 {
                     var renderer = model?.Renderer as CubismRenderer_Vulkan;
                     Console.WriteLine(
                         $"OFFSCREEN_PROBE offscreens={renderer?.OffscreenCount} draws={renderer?.OffscreenDrawCount}"
+                    );
+                    window.Close();
+                }
+
+                if (smokeFrameLimit > 0 && ++smokeRenderedFrames >= smokeFrameLimit)
+                {
+                    Console.WriteLine(
+                        $"VULKAN_SMOKE frames={smokeRenderedFrames} elapsedMs={smokeStopwatch.ElapsedMilliseconds} validationErrors={app.VulkanManager.ValidationErrorCount}"
                     );
                     window.Close();
                 }

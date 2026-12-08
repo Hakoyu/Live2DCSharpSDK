@@ -18,6 +18,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 PROJECT="$REPO_ROOT/Live2DCSharpSDK.Tests/Live2DCSharpSDK.Tests.csproj"
+VULKAN_PROJECT="$REPO_ROOT/Live2DCSharpSDK.Vulkan.Tests/Live2DCSharpSDK.Vulkan.Tests.csproj"
 
 TIER="${1:-all}"
 if [ "$#" -gt 0 ]; then
@@ -31,28 +32,31 @@ fi
 
 RESULT_DIR="$(mktemp -d)"
 trap 'rm -rf "$RESULT_DIR"' EXIT
-TRX_FILE="$RESULT_DIR/unit-tests.trx"
-
 # 运行测试, 并用 TRX 报告确认确实执行了用例.
 # dotnet test 在筛选器匹配 0 个用例时仍然返回 0, 这里把 "一个都没跑" 变成失败,
 run_tier() {
-    dotnet test "$PROJECT" "$@" \
-        --logger "trx;LogFileName=unit-tests.trx" \
+    local project="$1"
+    local label="$2"
+    shift 2
+    local trx_file="$RESULT_DIR/$label-unit-tests.trx"
+
+    dotnet test "$project" "$@" \
+        --logger "trx;LogFileName=$label-unit-tests.trx" \
         --results-directory "$RESULT_DIR"
 
-    if [ ! -f "$TRX_FILE" ]; then
-        echo "error: TRX report not found: $TRX_FILE" >&2
+    if [ ! -f "$trx_file" ]; then
+        echo "error: TRX report not found: $trx_file" >&2
         exit 1
     fi
 
     local executed
-    executed="$(grep -c "<UnitTestResult" "$TRX_FILE" || true)"
+    executed="$(grep -c "<UnitTestResult" "$trx_file" || true)"
     if [ "$executed" -eq 0 ]; then
-        echo "error: no tests ran for tier=$TIER (filter matched nothing)" >&2
+        echo "error: no tests ran for project=$project tier=$TIER (filter matched nothing)" >&2
         exit 1
     fi
 
-    echo "[run-tests] tier=$TIER executed=$executed"
+    echo "[run-tests] tier=$TIER project=$label executed=$executed"
 }
 
 # 分档同时写入环境变量, 让 GlobalStateFixture 知道本次运行是否需要 Core:
@@ -61,17 +65,19 @@ case "$TIER" in
     a)
         echo "[run-tests] tier=a (managed only, does not load Core)"
         export LIVE2D_TEST_TIER=a
-        run_tier --filter "TestCategory!=RequiresCore" "$@"
+        run_tier "$PROJECT" managed --filter "TestCategory!=RequiresCore" "$@"
+        run_tier "$VULKAN_PROJECT" vulkan --filter "TestCategory!=RequiresCore" "$@"
         ;;
     core)
         echo "[run-tests] tier=core (requires Windows x64 + Live2DCubismCore.dll + moc3 fixtures)"
         export LIVE2D_TEST_TIER=core
-        run_tier --filter "TestCategory=RequiresCore" "$@"
+        run_tier "$PROJECT" managed --filter "TestCategory=RequiresCore" "$@"
         ;;
     all)
         echo "[run-tests] tier=all (managed + core, no filter)"
         export LIVE2D_TEST_TIER=all
-        run_tier "$@"
+        run_tier "$PROJECT" managed "$@"
+        run_tier "$VULKAN_PROJECT" vulkan "$@"
         ;;
     *)
         echo "usage: tools/run-tests.sh {a|core|all} [dotnet test args...]" >&2

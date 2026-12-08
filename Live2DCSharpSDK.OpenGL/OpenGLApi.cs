@@ -23,6 +23,7 @@ public abstract class OpenGLApi
     public readonly int GL_VIEWPORT = 0x0BA2;
     public readonly int GL_BLEND = 0x0BE2;
     public readonly int GL_SCISSOR_TEST = 0x0C11;
+    public readonly int GL_COLOR_CLEAR_VALUE = 0x0C22;
     public readonly int GL_COLOR_WRITEMASK = 0x0C23;
     public readonly int GL_TEXTURE_2D = 0x0DE1;
     public readonly int GL_UNSIGNED_BYTE = 0x1401;
@@ -85,6 +86,8 @@ public abstract class OpenGLApi
     /// 写入用帧缓冲(glBlitFramebuffer 用).
     /// </summary>
     public readonly int GL_DRAW_FRAMEBUFFER = 0x8CA9;
+    public readonly int GL_READ_FRAMEBUFFER_BINDING = 0x8CAA;
+    public readonly int GL_DRAW_FRAMEBUFFER_BINDING = 0x8CAB;
     public readonly int GL_COLOR_ATTACHMENT0 = 0x8CE0;
     public readonly int GL_FRAMEBUFFER = 0x8D40;
 
@@ -132,6 +135,7 @@ public abstract class OpenGLApi
     public abstract void DisableVertexAttribArray(int index);
     public abstract void GetIntegerv(int bit, out int data);
     public abstract void GetIntegerv(int bit, int[] data);
+    public abstract void GetFloatv(int bit, float[] data);
     public abstract void ActiveTexture(int bit);
     public abstract void GetVertexAttribiv(int index, int bit, out int data);
     public abstract bool IsEnabled(int bit);

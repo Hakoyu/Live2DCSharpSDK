@@ -17,6 +17,9 @@
 | `Live2DCSharpSDK.Vulkan` | Vulkan 1.3 后端: 动态渲染、488 个预编译 SPIR-V、494 条管线 |
 | `Live2DCSharpSDK.Vulkan.Silk` | 宿主: Silk.NET 独立窗口 |
 
+> Vulkan 渲染器仍使用少量进程级静态帧状态. 同一进程同时只能运行一个 Vulkan 宿主;
+> 创建第二个宿主会抛出 `InvalidOperationException`. 多实例隔离尚未实现.
+
 ## 构建
 
 - 需要 .NET 10 SDK(库与多数宿主为 `net10.0`,WPF 宿主为 `net10.0-windows`)。
@@ -42,6 +45,26 @@
 ## 验收模型
 
 冒烟与验收使用的模型: `Haru`、`Mao`、`Ren`(取自官方 [Live2D Cubism SDK](https://www.live2d.com/zh-CHS/sdk/download/native/) `Samples/Resources`)。
+
+## 自动验证
+
+```bash
+# A 档与 Vulkan 纯逻辑测试
+tools/run-tests.sh a
+
+# B 档: 指向 Cubism 5 SDK Samples/Resources
+LIVE2D_TEST_MODELS="<sdk>/Samples/Resources" tools/run-tests.sh core
+
+# 真实窗口冒烟, 必须提供模型目录
+LIVE2D_MODEL_DIR="<model-directory>" L2D_SMOKE_FRAMES=30 \
+  tools/run-render-smoke.sh opengl
+
+# 打包并从本地 nupkg 消费
+tools/verify-pack-consumer.sh
+```
+
+GPU 验证依赖桌面会话、图形驱动和 Vulkan Validation Layer. 环境不具备这些条件时,
+应记录为"未运行", 不得把它计为通过. Vulkan smoke 会报告 Validation Layer 错误数.
 
 ## 许可与反馈
 

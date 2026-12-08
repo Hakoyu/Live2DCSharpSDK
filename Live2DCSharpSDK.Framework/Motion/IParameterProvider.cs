@@ -28,7 +28,7 @@ public interface IParameterProvider
 
 /// <summary>
 /// 始终返回 0 的 IParameterProvider 最小实现.
-/// 本轮不引入 wav 解码, 因此口型始终保持为 0.
+/// 当前宿主未接入 wav 解码, 因此默认口型值保持为 0.
 /// </summary>
 public sealed class ConstantParameterProvider : IParameterProvider
 {

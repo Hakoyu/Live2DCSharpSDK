@@ -32,8 +32,8 @@ public static class GlobalStateFixture
 
     private const string CoreLibraryFileName = "Live2DCubismCore.dll";
 
-    private static string? s_modelsRootSnapshot;
-    private static string? s_tierSnapshot;
+    private static string? _modelsRootSnapshot;
+    private static string? _tierSnapshot;
 
     /// <summary>
     /// 模型夹具根目录; 环境变量未设置或目录不存在时为 null.
@@ -70,11 +70,11 @@ public static class GlobalStateFixture
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        s_modelsRootSnapshot = Environment.GetEnvironmentVariable(ModelsRootVariable);
-        s_tierSnapshot = Environment.GetEnvironmentVariable(TierVariable);
-        Tier = s_tierSnapshot ?? "all";
+        _modelsRootSnapshot = Environment.GetEnvironmentVariable(ModelsRootVariable);
+        _tierSnapshot = Environment.GetEnvironmentVariable(TierVariable);
+        Tier = _tierSnapshot ?? "all";
 
-        ModelsRoot = ResolveModelsRoot(s_modelsRootSnapshot);
+        ModelsRoot = ResolveModelsRoot(_modelsRootSnapshot);
 
         // A 档必须完全不触碰原生库: 只有 core / all 档才解析并探测 Core,
         // 否则 A 档会通过 NativeLibrary.TryLoad 加载一次 Live2DCubismCore.dll,
@@ -105,8 +105,8 @@ public static class GlobalStateFixture
     [AssemblyCleanup]
     public static void AssemblyCleanup()
     {
-        Environment.SetEnvironmentVariable(ModelsRootVariable, s_modelsRootSnapshot);
-        Environment.SetEnvironmentVariable(TierVariable, s_tierSnapshot);
+        Environment.SetEnvironmentVariable(ModelsRootVariable, _modelsRootSnapshot);
+        Environment.SetEnvironmentVariable(TierVariable, _tierSnapshot);
     }
 
     /// <summary>

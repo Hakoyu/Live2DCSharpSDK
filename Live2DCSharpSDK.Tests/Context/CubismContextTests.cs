@@ -17,7 +17,7 @@ public sealed class CubismContextTests
     /// <summary>
     /// 测试用的空日志函数, 避免任何路径回落到 Core 日志回调.
     /// </summary>
-    private static readonly LogFunction s_noopLog = static _ => { };
+    private static readonly LogFunction _noopLog = static _ => { };
 
     /// <summary>
     /// Create 绑定传入的分配器与配置, 并沿用配置里的日志级别; 创建本身不启动上下文.
@@ -26,7 +26,7 @@ public sealed class CubismContextTests
     public void Create_BindsAllocatorOptionAndLogLevel()
     {
         TestAllocator allocator = new();
-        CubismOption option = new() { LogFunction = s_noopLog, LoggingLevel = LogLevel.Warning };
+        CubismOption option = new() { LogFunction = _noopLog, LoggingLevel = LogLevel.Warning };
 
         CubismContext context = CubismContext.Create(allocator, option);
         try
@@ -52,7 +52,7 @@ public sealed class CubismContextTests
     [TestMethod]
     public void Create_WithNullArguments_ThrowsArgumentNullException()
     {
-        CubismOption option = new() { LogFunction = s_noopLog, LoggingLevel = LogLevel.Info };
+        CubismOption option = new() { LogFunction = _noopLog, LoggingLevel = LogLevel.Info };
 
         Assert.ThrowsExactly<ArgumentNullException>(() => CubismContext.Create(null!, option));
         Assert.ThrowsExactly<ArgumentNullException>(() =>
@@ -154,7 +154,7 @@ public sealed class CubismContextTests
     /// <returns>尚未启动的上下文实例</returns>
     private static CubismContext CreateContext()
     {
-        CubismOption option = new() { LogFunction = s_noopLog, LoggingLevel = LogLevel.Info };
+        CubismOption option = new() { LogFunction = _noopLog, LoggingLevel = LogLevel.Info };
 
         return CubismContext.Create(new TestAllocator(), option);
     }

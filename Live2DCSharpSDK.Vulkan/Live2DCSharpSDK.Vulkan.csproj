@@ -78,4 +78,8 @@
   <ItemGroup>
     <None Update="PACKAGE.md" Pack="true" PackagePath="\" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Live2DCSharpSDK.Vulkan.Tests" />
+  </ItemGroup>
 </Project>

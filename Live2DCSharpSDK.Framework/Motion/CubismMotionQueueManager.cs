@@ -45,7 +45,7 @@ public class CubismMotionQueueManager
         // 若已有动作则置结束标志
         for (int i = 0; i < Motions.Count; ++i)
         {
-            motionQueueEntry = Motions[0];
+            motionQueueEntry = Motions[i];
             if (motionQueueEntry == null)
             {
                 continue;

@@ -90,6 +90,11 @@ internal class CubismRendererProfile_OpenGLES2(OpenGLApi gl)
     internal int[] LastBlending = new int[4];
 
     /// <summary>
+    /// 模型绘制前的清屏颜色.
+    /// </summary>
+    internal float[] LastClearColor = new float[4];
+
+    /// <summary>
     /// 保存 OpenGLES2 的状态
     /// </summary>
     internal void Save()
@@ -139,6 +144,7 @@ internal class CubismRendererProfile_OpenGLES2(OpenGLApi gl)
         gl.GetIntegerv(gl.GL_FRONT_FACE, out LastFrontFace);
 
         gl.GetBooleanv(gl.GL_COLOR_WRITEMASK, LastColorMask);
+        gl.GetFloatv(gl.GL_COLOR_CLEAR_VALUE, LastClearColor);
 
         // backup blending
         gl.GetIntegerv(gl.GL_BLEND_SRC_RGB, out LastBlending[0]);
@@ -168,6 +174,7 @@ internal class CubismRendererProfile_OpenGLES2(OpenGLApi gl)
         gl.FrontFace(LastFrontFace);
 
         gl.ColorMask(LastColorMask[0], LastColorMask[1], LastColorMask[2], LastColorMask[3]);
+        gl.ClearColor(LastClearColor[0], LastClearColor[1], LastClearColor[2], LastClearColor[3]);
 
         gl.BindBuffer(gl.GL_ARRAY_BUFFER, LastArrayBufferBinding); // 之前若有缓冲被绑定, 则需要丢弃
         gl.BindBuffer(gl.GL_ELEMENT_ARRAY_BUFFER, LastElementArrayBufferBinding);

@@ -108,6 +108,12 @@ public class SwapchainManager
     /// </summary>
     public Format SwapchainFormat { get; private set; } = Format.B8G8R8A8Unorm;
 
+    /// <summary>
+    /// swapchain 的颜色空间
+    /// </summary>
+    public ColorSpaceKHR SwapchainColorSpace { get; private set; } =
+        ColorSpaceKHR.SpaceSrgbNonlinearKhr;
+
     private readonly VulkanApi _api;
     private readonly KhrSurface _khr;
     private readonly KhrSwapchain _khrs;
@@ -149,11 +155,32 @@ public class SwapchainManager
     /// <returns>选定的 surface 格式</returns>
     public SurfaceFormatKHR ChooseSwapSurfaceFormat(SurfaceFormatKHR[] availableFormats)
     {
+        return ChooseSwapSurfaceFormat(availableFormats, SwapchainFormat, SwapchainColorSpace);
+    }
+
+    /// <summary>
+    /// 在设备支持的 surface 格式中选择交换链使用的格式.
+    /// </summary>
+    /// <param name="availableFormats">设备支持的 surface 格式</param>
+    /// <param name="preferredFormat">首选像素格式</param>
+    /// <param name="preferredColorSpace">首选颜色空间</param>
+    /// <returns>设备支持的 surface 格式</returns>
+    internal static SurfaceFormatKHR ChooseSwapSurfaceFormat(
+        SurfaceFormatKHR[] availableFormats,
+        Format preferredFormat,
+        ColorSpaceKHR preferredColorSpace
+    )
+    {
+        if (availableFormats.Length == 0)
+        {
+            throw new InvalidOperationException("No swapchain surface formats are available.");
+        }
+
         for (int i = 0; i < availableFormats.Length; i++)
         {
             if (
-                availableFormats[i].Format == SwapchainFormat
-                && availableFormats[i].ColorSpace == ColorSpaceKHR.SpaceSrgbNonlinearKhr
+                availableFormats[i].Format == preferredFormat
+                && availableFormats[i].ColorSpace == preferredColorSpace
             )
             {
                 return availableFormats[i];
@@ -221,25 +248,25 @@ public class SwapchainManager
         var swapChainSupport = QuerySwapchainSupport(_khr, physicalDevice, surface);
         var surfaceFormat = ChooseSwapSurfaceFormat(swapChainSupport.Formats);
         var presentMode = ChooseSwapPresentMode(swapChainSupport.PresentModes);
-        Extent = ChooseSwapExtent(swapChainSupport.Capabilities);
+        Extent2D extent = ChooseSwapExtent(swapChainSupport.Capabilities);
 
-        _imageCount = swapChainSupport.Capabilities.MinImageCount + 1;
+        uint imageCount = swapChainSupport.Capabilities.MinImageCount + 1;
         if (
             swapChainSupport.Capabilities.MaxImageCount > 0
-            && _imageCount > swapChainSupport.Capabilities.MaxImageCount
+            && imageCount > swapChainSupport.Capabilities.MaxImageCount
         )
         {
-            _imageCount = swapChainSupport.Capabilities.MaxImageCount;
+            imageCount = swapChainSupport.Capabilities.MaxImageCount;
         }
 
         var createInfo = new SwapchainCreateInfoKHR
         {
             SType = StructureType.SwapchainCreateInfoKhr,
             Surface = surface,
-            MinImageCount = _imageCount,
+            MinImageCount = imageCount,
             ImageFormat = surfaceFormat.Format,
             ImageColorSpace = surfaceFormat.ColorSpace,
-            ImageExtent = Extent,
+            ImageExtent = extent,
             ImageArrayLayers = 1,
             ImageUsage =
                 ImageUsageFlags.ColorAttachmentBit
@@ -249,7 +276,7 @@ public class SwapchainManager
             CompositeAlpha = CompositeAlphaFlagsKHR.OpaqueBitKhr,
             PresentMode = presentMode,
             Clipped = true,
-            OldSwapchain = default,
+            OldSwapchain = _swapchain,
         };
 
         var ptr1 = stackalloc[] { (uint)graphicsFamily, (uint)presentFamily };
@@ -267,39 +294,94 @@ public class SwapchainManager
             createInfo.PQueueFamilyIndices = null;
         }
 
-        if (_khrs.CreateSwapchain(device, ref createInfo, null, out _swapchain) != Result.Success)
+        Result result = _khrs.CreateSwapchain(
+            device,
+            ref createInfo,
+            null,
+            out SwapchainKHR newSwapchain
+        );
+        if (result != Result.Success)
         {
-            CubismLog.Error("failed to create swap chain");
+            throw new InvalidOperationException($"Failed to create swapchain: {result}.");
         }
 
-        // 获取 swapchain image
-        _khrs.GetSwapchainImages(device, _swapchain, ref _imageCount, null);
-        Images = new Image[_imageCount];
+        var newImages = Array.Empty<Image>();
+        var newImageViews = Array.Empty<ImageView>();
+        int createdImageViewCount = 0;
 
-        fixed (Image* ptr = Images)
+        try
         {
-            _khrs.GetSwapchainImages(device, _swapchain, ref _imageCount, ptr);
-        }
-
-        ImageViews = new ImageView[_imageCount];
-        for (int i = 0; i < _imageCount; i++)
-        {
-            var viewInfo = new ImageViewCreateInfo
+            result = _khrs.GetSwapchainImages(device, newSwapchain, ref imageCount, null);
+            if (result != Result.Success)
             {
-                SType = StructureType.ImageViewCreateInfo,
-                Image = Images[i],
-                ViewType = ImageViewType.Type2D,
-                Format = SwapchainFormat,
-                Components = new(0, 0, 0, 0),
-                SubresourceRange = new(ImageAspectFlags.ColorBit, 0, 1, 0, 1),
-            };
-
-            if (
-                _vk.CreateImageView(device, ref viewInfo, null, out ImageViews[i]) != Result.Success
-            )
-            {
-                CubismLog.Error("failed to create texture image view");
+                throw new InvalidOperationException(
+                    $"Failed to query swapchain image count: {result}."
+                );
             }
+
+            newImages = new Image[imageCount];
+            fixed (Image* ptr = newImages)
+            {
+                result = _khrs.GetSwapchainImages(device, newSwapchain, ref imageCount, ptr);
+            }
+            if (result != Result.Success)
+            {
+                throw new InvalidOperationException(
+                    $"Failed to retrieve swapchain images: {result}."
+                );
+            }
+
+            newImageViews = new ImageView[imageCount];
+            for (int i = 0; i < imageCount; i++)
+            {
+                var viewInfo = new ImageViewCreateInfo
+                {
+                    SType = StructureType.ImageViewCreateInfo,
+                    Image = newImages[i],
+                    ViewType = ImageViewType.Type2D,
+                    Format = surfaceFormat.Format,
+                    Components = new(0, 0, 0, 0),
+                    SubresourceRange = new(ImageAspectFlags.ColorBit, 0, 1, 0, 1),
+                };
+
+                result = _vk.CreateImageView(device, ref viewInfo, null, out newImageViews[i]);
+                if (result != Result.Success)
+                {
+                    throw new InvalidOperationException(
+                        $"Failed to create swapchain image view {i}: {result}."
+                    );
+                }
+                createdImageViewCount++;
+            }
+        }
+        catch
+        {
+            for (int i = 0; i < createdImageViewCount; i++)
+            {
+                _vk.DestroyImageView(device, newImageViews[i], null);
+            }
+            _khrs.DestroySwapchain(device, newSwapchain, null);
+            throw;
+        }
+
+        SwapchainKHR oldSwapchain = _swapchain;
+        ImageView[] oldImageViews = ImageViews;
+
+        _swapchain = newSwapchain;
+        _imageCount = imageCount;
+        Images = newImages;
+        ImageViews = newImageViews;
+        Extent = extent;
+        SwapchainFormat = surfaceFormat.Format;
+        SwapchainColorSpace = surfaceFormat.ColorSpace;
+
+        for (int i = 0; i < oldImageViews.Length; i++)
+        {
+            _vk.DestroyImageView(device, oldImageViews[i], null);
+        }
+        if (oldSwapchain.Handle != 0)
+        {
+            _khrs.DestroySwapchain(device, oldSwapchain, null);
         }
     }
 
@@ -351,7 +433,17 @@ public class SwapchainManager
                 CommandBufferCount = 1,
             };
 
-            _vk.AllocateCommandBuffers(device, ref allocInfo, out var commandBuffer);
+            Result result = _vk.AllocateCommandBuffers(
+                device,
+                ref allocInfo,
+                out var commandBuffer
+            );
+            if (result != Result.Success)
+            {
+                throw new InvalidOperationException(
+                    $"Failed to allocate layout command buffer: {result}."
+                );
+            }
 
             var beginInfo = new CommandBufferBeginInfo
             {
@@ -359,37 +451,65 @@ public class SwapchainManager
                 Flags = CommandBufferUsageFlags.OneTimeSubmitBit,
             };
 
-            _vk.BeginCommandBuffer(commandBuffer, ref beginInfo);
-
-            _vk.CmdPipelineBarrier(
-                commandBuffer,
-                sourceStage,
-                destinationStage,
-                0,
-                0,
-                null,
-                0,
-                null,
-                1,
-                &barrier
-            );
-
-            _vk.EndCommandBuffer(commandBuffer);
-
-            var submitInfo = new SubmitInfo
+            try
             {
-                SType = StructureType.SubmitInfo,
-                CommandBufferCount = 1,
-                PCommandBuffers = &commandBuffer,
-            };
+                result = _vk.BeginCommandBuffer(commandBuffer, ref beginInfo);
+                if (result != Result.Success)
+                {
+                    throw new InvalidOperationException(
+                        $"Failed to begin layout command buffer: {result}."
+                    );
+                }
 
-            _vk.QueueSubmit(queue, 1, ref submitInfo, default);
-            _vk.QueueWaitIdle(queue);
-            _vk.FreeCommandBuffers(device, commandPool, 1, ref commandBuffer);
+                _vk.CmdPipelineBarrier(
+                    commandBuffer,
+                    sourceStage,
+                    destinationStage,
+                    0,
+                    0,
+                    null,
+                    0,
+                    null,
+                    1,
+                    &barrier
+                );
+
+                result = _vk.EndCommandBuffer(commandBuffer);
+                if (result != Result.Success)
+                {
+                    throw new InvalidOperationException(
+                        $"Failed to end layout command buffer: {result}."
+                    );
+                }
+
+                var submitInfo = new SubmitInfo
+                {
+                    SType = StructureType.SubmitInfo,
+                    CommandBufferCount = 1,
+                    PCommandBuffers = &commandBuffer,
+                };
+
+                result = _vk.QueueSubmit(queue, 1, ref submitInfo, default);
+                if (result != Result.Success)
+                {
+                    throw new InvalidOperationException(
+                        $"Failed to submit layout command buffer: {result}."
+                    );
+                }
+
+                result = _vk.QueueWaitIdle(queue);
+                if (result != Result.Success)
+                {
+                    throw new InvalidOperationException(
+                        $"Failed to wait for layout command buffer: {result}."
+                    );
+                }
+            }
+            finally
+            {
+                _vk.FreeCommandBuffers(device, commandPool, 1, ref commandBuffer);
+            }
         }
-
-        //sourceStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
-        //destinationStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
     }
 
     /// <summary>

@@ -120,6 +120,12 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
 
     private ExtDebugUtils? debugUtils;
     private DebugUtilsMessengerEXT debugMessenger;
+    private int _validationErrorCount;
+
+    /// <summary>
+    /// Vulkan Validation Layer 报告的错误数.
+    /// </summary>
+    public int ValidationErrorCount => Volatile.Read(ref _validationErrorCount);
 
     /// <summary>
     /// 是否已完成销毁, 防止退出路径重复释放
@@ -175,6 +181,14 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
         void* pUserData
     )
     {
+        if (
+            messageSeverity.HasFlag(DebugUtilsMessageSeverityFlagsEXT.ErrorBitExt)
+            && messageTypes.HasFlag(DebugUtilsMessageTypeFlagsEXT.ValidationBitExt)
+        )
+        {
+            Interlocked.Increment(ref _validationErrorCount);
+        }
+
         CubismLog.Debug(
             $"validation layer:" + Marshal.PtrToStringAnsi((nint)pCallbackData->PMessage)
         );
@@ -213,56 +227,67 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
             CubismLog.Error("validation layers requested, but not available!");
         }
 
-        var appInfo = new ApplicationInfo
-        {
-            SType = StructureType.ApplicationInfo,
-            PApplicationName = (byte*)SilkMarshal.StringToPtr("Live2D"),
-            PEngineName = (byte*)SilkMarshal.StringToPtr("Live2D"),
-            EngineVersion = new Version32(1, 0, 0),
-            ApiVersion = Vk.Version13,
-        };
+        nint applicationName = SilkMarshal.StringToPtr("Live2D");
+        nint engineName = SilkMarshal.StringToPtr("Live2D");
+        nint extensionNames = 0;
+        nint layerNames = 0;
 
-        var createInfo = new InstanceCreateInfo
+        try
         {
-            SType = StructureType.InstanceCreateInfo,
-            PApplicationInfo = &appInfo,
-        };
+            var appInfo = new ApplicationInfo
+            {
+                SType = StructureType.ApplicationInfo,
+                PApplicationName = (byte*)applicationName,
+                PEngineName = (byte*)engineName,
+                EngineVersion = new Version32(1, 0, 0),
+                ApiVersion = Vk.Version13,
+            };
 
-        var extensions = GetRequiredExtensions();
-        createInfo.EnabledExtensionCount = (uint)extensions.Length;
-        createInfo.PpEnabledExtensionNames = (byte**)SilkMarshal.StringArrayToPtr(extensions);
-        createInfo.EnabledLayerCount = 0;
-        createInfo.PNext = null;
+            var createInfo = new InstanceCreateInfo
+            {
+                SType = StructureType.InstanceCreateInfo,
+                PApplicationInfo = &appInfo,
+            };
 
-        if (EnableValidationLayers)
-        {
-            createInfo.EnabledLayerCount = (uint)validationLayers.Length;
-            createInfo.PpEnabledLayerNames = (byte**)SilkMarshal.StringArrayToPtr(validationLayers);
-
-            DebugUtilsMessengerCreateInfoEXT debugCreateInfo = new();
-            PopulateDebugMessengerCreateInfo(ref debugCreateInfo);
-            createInfo.PNext = &debugCreateInfo;
-        }
-        else
-        {
+            var extensions = GetRequiredExtensions();
+            extensionNames = SilkMarshal.StringArrayToPtr(extensions);
+            createInfo.EnabledExtensionCount = (uint)extensions.Length;
+            createInfo.PpEnabledExtensionNames = (byte**)extensionNames;
             createInfo.EnabledLayerCount = 0;
             createInfo.PNext = null;
-        }
 
-        if (vk.CreateInstance(ref createInfo, null, out _instance) != Result.Success)
-        {
-            throw new Exception("failed to create instance!");
-        }
+            if (EnableValidationLayers)
+            {
+                layerNames = SilkMarshal.StringArrayToPtr(validationLayers);
+                createInfo.EnabledLayerCount = (uint)validationLayers.Length;
+                createInfo.PpEnabledLayerNames = (byte**)layerNames;
 
-        Marshal.FreeHGlobal((IntPtr)appInfo.PApplicationName);
-        Marshal.FreeHGlobal((IntPtr)appInfo.PEngineName);
-        SilkMarshal.Free((nint)createInfo.PpEnabledExtensionNames);
-#if DEBUG
-        if (EnableValidationLayers)
-        {
-            SilkMarshal.Free((nint)createInfo.PpEnabledLayerNames);
+                DebugUtilsMessengerCreateInfoEXT debugCreateInfo = new();
+                PopulateDebugMessengerCreateInfo(ref debugCreateInfo);
+                createInfo.PNext = &debugCreateInfo;
+                if (vk.CreateInstance(ref createInfo, null, out _instance) != Result.Success)
+                {
+                    throw new InvalidOperationException("Failed to create Vulkan instance.");
+                }
+            }
+            else if (vk.CreateInstance(ref createInfo, null, out _instance) != Result.Success)
+            {
+                throw new InvalidOperationException("Failed to create Vulkan instance.");
+            }
         }
-#endif
+        finally
+        {
+            SilkMarshal.Free(applicationName);
+            SilkMarshal.Free(engineName);
+            if (extensionNames != 0)
+            {
+                SilkMarshal.Free(extensionNames);
+            }
+            if (layerNames != 0)
+            {
+                SilkMarshal.Free(layerNames);
+            }
+        }
     }
 
     /// <summary>
@@ -463,49 +488,55 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
             };
         }
 
-        DeviceCreateInfo createInfo = new()
+        nint extensionNames = SilkMarshal.StringArrayToPtr(deviceExtensions);
+        try
         {
-            SType = StructureType.DeviceCreateInfo,
-            QueueCreateInfoCount = (uint)uniqueQueueFamilies.Length,
-            PQueueCreateInfos = queueCreateInfos,
-            EnabledExtensionCount = (uint)deviceExtensions.Length,
-            PpEnabledExtensionNames = (byte**)SilkMarshal.StringArrayToPtr(deviceExtensions),
-        };
+            DeviceCreateInfo createInfo = new()
+            {
+                SType = StructureType.DeviceCreateInfo,
+                QueueCreateInfoCount = (uint)uniqueQueueFamilies.Length,
+                PQueueCreateInfos = queueCreateInfos,
+                EnabledExtensionCount = (uint)deviceExtensions.Length,
+                PpEnabledExtensionNames = (byte**)extensionNames,
+            };
 
-        // Vulkan 1.0 起设备层已禁用. 仅使用实例层(对应 validation VUID).
-        createInfo.EnabledLayerCount = 0;
-        createInfo.PpEnabledLayerNames = null;
+            // Vulkan 1.0 起设备层已禁用. 仅使用实例层(对应 validation VUID).
+            createInfo.EnabledLayerCount = 0;
+            createInfo.PpEnabledLayerNames = null;
 
-        var dynamicRenderingF = new PhysicalDeviceDynamicRenderingFeatures
-        {
-            SType = StructureType.PhysicalDeviceDynamicRenderingFeaturesKhr,
-            DynamicRendering = true,
-        };
+            var dynamicRenderingF = new PhysicalDeviceDynamicRenderingFeatures
+            {
+                SType = StructureType.PhysicalDeviceDynamicRenderingFeaturesKhr,
+                DynamicRendering = true,
+            };
 
-        var dynamicStateF = new PhysicalDeviceExtendedDynamicStateFeaturesEXT
-        {
-            SType = StructureType.PhysicalDeviceExtendedDynamicStateFeaturesExt,
-            ExtendedDynamicState = true,
-            PNext = &dynamicRenderingF,
-        };
+            var dynamicStateF = new PhysicalDeviceExtendedDynamicStateFeaturesEXT
+            {
+                SType = StructureType.PhysicalDeviceExtendedDynamicStateFeaturesExt,
+                ExtendedDynamicState = true,
+                PNext = &dynamicRenderingF,
+            };
 
-        var deviceFeatures2 = new PhysicalDeviceFeatures2
-        {
-            SType = StructureType.PhysicalDeviceFeatures2,
-            PNext = &dynamicStateF,
-        };
-        vk.GetPhysicalDeviceFeatures2(PhysicalDevice, &deviceFeatures2);
-        createInfo.PNext = &deviceFeatures2;
+            var deviceFeatures2 = new PhysicalDeviceFeatures2
+            {
+                SType = StructureType.PhysicalDeviceFeatures2,
+                PNext = &dynamicStateF,
+            };
+            vk.GetPhysicalDeviceFeatures2(PhysicalDevice, &deviceFeatures2);
+            createInfo.PNext = &deviceFeatures2;
 
-        if (vk.CreateDevice(PhysicalDevice, in createInfo, null, out _device) != Result.Success)
-        {
-            throw new Exception("failed to create logical device!");
+            if (vk.CreateDevice(PhysicalDevice, in createInfo, null, out _device) != Result.Success)
+            {
+                throw new InvalidOperationException("Failed to create logical device.");
+            }
+
+            vk.GetDeviceQueue(_device, (uint)Indices.GraphicsFamily, 0, out _graphicQueue);
+            vk.GetDeviceQueue(_device, (uint)Indices.PresentFamily, 0, out _presentQueue);
         }
-
-        vk.GetDeviceQueue(_device, (uint)Indices.GraphicsFamily, 0, out _graphicQueue);
-        vk.GetDeviceQueue(_device, (uint)Indices.PresentFamily, 0, out _presentQueue);
-
-        SilkMarshal.Free((nint)createInfo.PpEnabledExtensionNames);
+        finally
+        {
+            SilkMarshal.Free(extensionNames);
+        }
     }
 
     /// <summary>
@@ -667,7 +698,7 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
     /// <summary>
     /// 绘制
     /// </summary>
-    public void UpdateDrawFrame()
+    public SwapchainAcquireStatus UpdateDrawFrame()
     {
         Result result = _khrs.AcquireNextImage(
             _device,
@@ -677,14 +708,43 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
             default,
             ref _imageIndex
         );
-        if (result == Result.ErrorOutOfDateKhr)
+        SwapchainAcquireStatus status = GetAcquireStatus(result);
+
+        if (
+            status == SwapchainAcquireStatus.RenderAndRecreate
+            || status == SwapchainAcquireStatus.SkipAndRecreate
+        )
         {
             IsSwapchainInvalid = true;
         }
-        else if (result != Result.Success && result != Result.SuboptimalKhr)
+
+        if (
+            status != SwapchainAcquireStatus.Render
+            && status != SwapchainAcquireStatus.RenderAndRecreate
+        )
         {
-            CubismLog.Error("failed to acquire swap chain image!");
+            CubismLog.Warning("failed to acquire swap chain image: {0}.", result);
         }
+
+        return status;
+    }
+
+    /// <summary>
+    /// 将交换链图像获取结果转换为帧处理状态.
+    /// </summary>
+    /// <param name="result">AcquireNextImage 返回值</param>
+    /// <returns>当前帧应执行的处理</returns>
+    internal static SwapchainAcquireStatus GetAcquireStatus(Result result)
+    {
+        return result switch
+        {
+            Result.Success => SwapchainAcquireStatus.Render,
+            Result.SuboptimalKhr => SwapchainAcquireStatus.RenderAndRecreate,
+            Result.ErrorOutOfDateKhr => SwapchainAcquireStatus.SkipAndRecreate,
+            Result.ErrorSurfaceLostKhr => SwapchainAcquireStatus.Skip,
+            Result.Timeout => SwapchainAcquireStatus.Skip,
+            _ => SwapchainAcquireStatus.Skip,
+        };
     }
 
     /// <summary>
@@ -714,7 +774,6 @@ public class VulkanManager(LAppDelegateVulkan lapp, Vk vk, VulkanApi api)
     public void RecreateSwapchain()
     {
         vk.DeviceWaitIdle(_device);
-        SwapchainManager.Cleanup(_device);
         SwapchainManager.CreateSwapchain(
             PhysicalDevice,
             _device,

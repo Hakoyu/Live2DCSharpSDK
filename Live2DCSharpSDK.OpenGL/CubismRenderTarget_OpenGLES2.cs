@@ -50,7 +50,7 @@ public class CubismRenderTarget_OpenGLES2 : CubismRenderTarget
     /// <summary>
     /// 绑定 OpenGL API.
     /// 仅由所属的 CubismOffscreenManager_OpenGLES2 在新建渲染目标后调用;
-    /// 已绑定其它 API 时抛出异常, 防止两个上下文互相覆盖 (旧 s_defaultApi 的回归点).
+    /// 已绑定其它 API 时抛出异常, 防止两个上下文互相覆盖 (旧 _defaultApi 的回归点).
     /// </summary>
     /// <param name="gl">OpenGL API</param>
     /// <exception cref="ArgumentNullException">gl 为 null 时抛出</exception>
@@ -144,7 +144,7 @@ public class CubismRenderTarget_OpenGLES2 : CubismRenderTarget
         OpenGLApi gl = src.GL;
 
         // 双方必须绑定同一个 OpenGLApi 实例.
-        // 跨上下文拷贝没有意义, 旧实现会静默按最后设置 s_defaultApi 的 API 执行 (G2 的回归点).
+        // 跨上下文拷贝没有意义, 旧实现会静默按最后设置 _defaultApi 的 API 执行 (G2 的回归点).
         if (ReferenceEquals(gl, dst.GL) is false)
         {
             throw new InvalidOperationException(
@@ -153,7 +153,8 @@ public class CubismRenderTarget_OpenGLES2 : CubismRenderTarget
             );
         }
 
-        gl.GetIntegerv(gl.GL_FRAMEBUFFER_BINDING, out int framebuffer);
+        gl.GetIntegerv(gl.GL_READ_FRAMEBUFFER_BINDING, out int readFramebuffer);
+        gl.GetIntegerv(gl.GL_DRAW_FRAMEBUFFER_BINDING, out int drawFramebuffer);
 
         gl.BindFramebuffer(gl.GL_READ_FRAMEBUFFER, src.RenderTexture);
         gl.BindFramebuffer(gl.GL_DRAW_FRAMEBUFFER, dst.RenderTexture);
@@ -171,7 +172,8 @@ public class CubismRenderTarget_OpenGLES2 : CubismRenderTarget
             gl.GL_NEAREST
         );
 
-        gl.BindFramebuffer(gl.GL_FRAMEBUFFER, framebuffer);
+        gl.BindFramebuffer(gl.GL_READ_FRAMEBUFFER, readFramebuffer);
+        gl.BindFramebuffer(gl.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
     }
 
     /// <summary>

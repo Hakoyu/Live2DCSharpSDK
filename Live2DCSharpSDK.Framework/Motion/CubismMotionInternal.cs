@@ -24,6 +24,7 @@ public delegate void CubismMotionEventFunction(CubismUserModel? customData, stri
 /// 动作曲线段的求值函数.
 /// </summary>
 /// <param name="points">动作曲线的控制点列表</param>
+/// <param name="start">曲线段起始点在列表中的索引</param>
 /// <param name="time">求值的时间[秒]</param>
 public delegate float csmMotionSegmentEvaluationFunction(
     CubismMotionPoint[] points,

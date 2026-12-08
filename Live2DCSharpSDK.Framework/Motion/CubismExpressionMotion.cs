@@ -162,6 +162,7 @@ public class CubismExpressionMotion : ACubismMotion
     /// <param name="motionQueueEntry">CubismMotionQueueManager 中管理的动作</param>
     /// <param name="expressionParameterValues">应用到模型的各参数的值</param>
     /// <param name="expressionIndex">表情的索引</param>
+    /// <param name="fadeWeight">当前表情的淡入淡出权重</param>
     public void CalculateExpressionParameters(
         CubismModel model,
         float userTimeSeconds,

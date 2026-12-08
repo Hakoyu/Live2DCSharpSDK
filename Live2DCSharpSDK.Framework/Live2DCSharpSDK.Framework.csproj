@@ -1,9 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!--
-      方案 A（主人裁定）：保持 net10.0 单目标，不做 net8 多目标；
-      Framework 只补打包能力（NuGet 元数据 + 自述文件），代码与 TFM 不变。
-    -->
+    <!-- Framework 保持 net10.0 单目标. -->
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

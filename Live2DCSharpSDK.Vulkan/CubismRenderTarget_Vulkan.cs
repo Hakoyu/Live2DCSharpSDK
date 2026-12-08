@@ -6,8 +6,7 @@ namespace Live2DCSharpSDK.Vulkan;
 
 /// <summary>
 /// 离屏绘制用的渲染目标(对应官方 Framework/Rendering/Vulkan/CubismRenderTarget_Vulkan).
-/// 由旧的 CubismOffscreenSurface_Vulkan 更名而来, 实现 <see cref="CubismRenderTarget"/> 契约
-/// 即 (DestroyRenderTarget / GetBufferWidth / GetBufferHeight / IsValid).
+/// 实现 <see cref="CubismRenderTarget"/> 的销毁、尺寸查询与有效性契约.
 /// </summary>
 public class CubismRenderTarget_Vulkan : CubismRenderTarget
 {

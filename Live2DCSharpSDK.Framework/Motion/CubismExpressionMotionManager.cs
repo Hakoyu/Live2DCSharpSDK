@@ -61,12 +61,10 @@ public class CubismExpressionMotionManager : CubismMotionQueueManager
 
         // ------- 执行处理 --------
         // 若已有动作则置结束标志
-        var list = new List<CubismMotionQueueEntry>();
         foreach (var item in motions)
         {
             if (item.Motion is not CubismExpressionMotion expressionMotion)
             {
-                list.Add(item);
                 continue;
             }
 

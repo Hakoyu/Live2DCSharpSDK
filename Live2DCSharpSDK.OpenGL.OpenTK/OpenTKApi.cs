@@ -61,7 +61,7 @@ public class OpenTKApi : OpenGLApi
 
     public override void BindVertexArrayOES(int data)
     {
-        //TODO ES2
+        // 桌面 GL 直接绑定 VAO; ES2 OES 扩展入口由具体宿主提供.
         GL.BindVertexArray(data);
     }
 
@@ -259,6 +259,11 @@ public class OpenTKApi : OpenGLApi
     public override void GetIntegerv(int bit, int[] data)
     {
         GL.GetInteger((GetPName)bit, data);
+    }
+
+    public override void GetFloatv(int bit, float[] data)
+    {
+        GL.GetFloat((GetPName)bit, data);
     }
 
     public override void GetProgramInfoLog(int index, out string log)

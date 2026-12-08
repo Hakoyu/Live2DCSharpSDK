@@ -16,8 +16,8 @@ public sealed class CubismOffscreenManager_OpenGLES2
     /// <summary>
     /// 兼容旧单例入口的默认管理器.
     /// </summary>
-    private static CubismOffscreenManager_OpenGLES2? s_instance;
-    private static readonly object s_lock = new();
+    private static CubismOffscreenManager_OpenGLES2? _instance;
+    private static readonly object _lock = new();
 
     /// <summary>
     /// 本管理器创建渲染目标时使用的 OpenGL API.
@@ -56,15 +56,15 @@ public sealed class CubismOffscreenManager_OpenGLES2
     /// </summary>
     public static CubismOffscreenManager_OpenGLES2 GetInstance()
     {
-        if (s_instance is null)
+        if (_instance is null)
         {
-            lock (s_lock)
+            lock (_lock)
             {
-                s_instance ??= new CubismOffscreenManager_OpenGLES2();
+                _instance ??= new CubismOffscreenManager_OpenGLES2();
             }
         }
 
-        return s_instance;
+        return _instance;
     }
 
     /// <summary>
@@ -73,10 +73,10 @@ public sealed class CubismOffscreenManager_OpenGLES2
     /// </summary>
     public static void ReleaseInstance()
     {
-        lock (s_lock)
+        lock (_lock)
         {
-            s_instance?.Dispose();
-            s_instance = null;
+            _instance?.Dispose();
+            _instance = null;
         }
     }
 
