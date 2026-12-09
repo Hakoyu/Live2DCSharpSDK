@@ -55,6 +55,25 @@ public sealed class CubismPhysicsParsingTests
         }
     }
 
+    [TestMethod]
+    public void RotateTranslationPreservesOriginalXForYComponent()
+    {
+        var translation = new Vector2(1.0f, 0.0f);
+
+        Vector2 rotated90 = CubismPhysics.RotateTranslation(translation, MathF.PI / 2.0f);
+        Assert.AreEqual(0.0f, rotated90.X, 1e-5f);
+        Assert.AreEqual(1.0f, rotated90.Y, 1e-5f);
+
+        var diagonal = new Vector2(3.0f, 4.0f);
+        float angle = 0.7f;
+        Vector2 rotated = CubismPhysics.RotateTranslation(diagonal, angle);
+        float expectedX = 3.0f * MathF.Cos(angle) - 4.0f * MathF.Sin(angle);
+        float expectedY = 3.0f * MathF.Sin(angle) + 4.0f * MathF.Cos(angle);
+        Assert.AreEqual(expectedX, rotated.X, 1e-5f);
+        Assert.AreEqual(expectedY, rotated.Y, 1e-5f);
+        Assert.AreEqual(diagonal.Length(), rotated.Length(), 1e-5f);
+    }
+
     private static string WriteTemporaryJson(string json)
     {
         string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.physics3.json");

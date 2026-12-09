@@ -349,11 +349,7 @@ public class CubismPhysics
             }
 
             radAngle = CubismMath.DegreesToRadian(-totalAngle);
-
-            totalTranslation.X =
-                totalTranslation.X * MathF.Cos(radAngle) - totalTranslation.Y * MathF.Sin(radAngle);
-            totalTranslation.Y =
-                totalTranslation.X * MathF.Sin(radAngle) + totalTranslation.Y * MathF.Cos(radAngle);
+            totalTranslation = RotateTranslation(totalTranslation, radAngle);
 
             // 计算质点位置.
             UpdateParticlesForStabilization(
@@ -611,13 +607,7 @@ public class CubismPhysics
                 }
 
                 radAngle = CubismMath.DegreesToRadian(-totalAngle);
-
-                totalTranslation.X =
-                    totalTranslation.X * MathF.Cos(radAngle)
-                    - totalTranslation.Y * MathF.Sin(radAngle);
-                totalTranslation.Y =
-                    totalTranslation.X * MathF.Sin(radAngle)
-                    + totalTranslation.Y * MathF.Cos(radAngle);
+                totalTranslation = RotateTranslation(totalTranslation, radAngle);
 
                 // 计算质点位置.
                 UpdateParticles(
@@ -698,6 +688,19 @@ public class CubismPhysics
 
         float alpha = _currentRemainTime / physicsDeltaTime;
         Interpolate(model, alpha);
+    }
+
+    /// <summary>
+    /// 按二维旋转矩阵旋转平移向量.
+    /// </summary>
+    internal static Vector2 RotateTranslation(Vector2 translation, float radAngle)
+    {
+        float cosAngle = MathF.Cos(radAngle);
+        float sinAngle = MathF.Sin(radAngle);
+        return new Vector2(
+            translation.X * cosAngle - translation.Y * sinAngle,
+            translation.X * sinAngle + translation.Y * cosAngle
+        );
     }
 
     /// <summary>

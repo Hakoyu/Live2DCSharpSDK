@@ -271,17 +271,17 @@ public class CubismRenderer_Vulkan : CubismRenderer
     /// <summary>
     /// 顶点 buffer
     /// </summary>
-    private CubismBufferVulkan[] _vertexBuffers;
+    private CubismBufferVulkan?[] _vertexBuffers = [];
 
     /// <summary>
     /// 更新顶点 buffer 时使用的 staging buffer
     /// </summary>
-    private readonly List<CubismBufferVulkan> _stagingBuffers = [];
+    private CubismBufferVulkan?[] _stagingBuffers = [];
 
     /// <summary>
     /// 索引 buffer
     /// </summary>
-    private CubismBufferVulkan[] _indexBuffers;
+    private CubismBufferVulkan?[] _indexBuffers = [];
 
     /// <summary>
     /// descriptor pool
@@ -697,7 +697,8 @@ public class CubismRenderer_Vulkan : CubismRenderer
     public void CreateVertexBuffer()
     {
         int drawableCount = Model.GetDrawableCount();
-        _vertexBuffers = new CubismBufferVulkan[drawableCount];
+        _vertexBuffers = new CubismBufferVulkan?[drawableCount];
+        _stagingBuffers = new CubismBufferVulkan?[drawableCount];
 
         for (int drawAssign = 0; drawAssign < drawableCount; drawAssign++)
         {
@@ -724,11 +725,9 @@ public class CubismRenderer_Vulkan : CubismRenderer
                 stagingOk = stagingBuffer.Map(Device, bufferSize);
             }
 
-            // 始终占位, 保证 _stagingBuffers 的下标与 drawAssign 一致
-            _stagingBuffers.Add(stagingBuffer);
-
             if (stagingOk is false)
             {
+                stagingBuffer.Destroy(Device);
                 CubismContext.CurrentLogger.LogWarning(
                     "[Live2D Vulkan]failed to create vertex staging buffer for drawable {0}.",
                     drawAssign
@@ -748,6 +747,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
                 is false
             )
             {
+                stagingBuffer.Destroy(Device);
                 CubismContext.CurrentLogger.LogWarning(
                     "[Live2D Vulkan]failed to create vertex buffer for drawable {0}.",
                     drawAssign
@@ -755,6 +755,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
                 continue;
             }
 
+            _stagingBuffers[drawAssign] = stagingBuffer;
             _vertexBuffers[drawAssign] = vertexBuffer;
         }
     }
@@ -765,7 +766,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
     public unsafe void CreateIndexBuffer()
     {
         int drawableCount = Model.GetDrawableCount();
-        _indexBuffers = new CubismBufferVulkan[drawableCount];
+        _indexBuffers = new CubismBufferVulkan?[drawableCount];
 
         for (int drawAssign = 0; drawAssign < drawableCount; drawAssign++)
         {
@@ -1266,6 +1267,22 @@ public class CubismRenderer_Vulkan : CubismRenderer
         CommandBuffer commandBuffer
     )
     {
+        if (vcount <= 0)
+        {
+            return;
+        }
+
+        // 分配失败或空顶点时该 drawable 的 buffer 可能为 null 或无效, 此时跳过拷贝(绑定与绘制同样会跳过).
+        if (
+            (uint)drawAssign >= (uint)_stagingBuffers.Length
+            || (uint)drawAssign >= (uint)_vertexBuffers.Length
+            || _stagingBuffers[drawAssign] is not { IsValid: true } stagingBuffer
+            || _vertexBuffers[drawAssign] is not { IsValid: true } vertexBuffer
+        )
+        {
+            return;
+        }
+
         var vertices = new ModelVertex[vcount];
 
         for (int ct = 0, ct1 = 0; ct < vcount; ct++, ct1 += 2)
@@ -1279,20 +1296,9 @@ public class CubismRenderer_Vulkan : CubismRenderer
         }
         var bufferSize = Unsafe.SizeOf<ModelVertex>() * vertices.Length;
 
-        // 分配失败时该 drawable 的 buffer 可能无效, 此时跳过拷贝(绑定与绘制同样会跳过).
-        if (
-            (uint)drawAssign >= (uint)_stagingBuffers.Count
-            || (uint)drawAssign >= (uint)_vertexBuffers.Length
-            || _stagingBuffers[drawAssign].IsValid is false
-            || _vertexBuffers[drawAssign].IsValid is false
-        )
-        {
-            return;
-        }
-
         fixed (void* ptr = vertices)
         {
-            if (_stagingBuffers[drawAssign].MemCpy(ptr, (ulong)bufferSize) is false)
+            if (stagingBuffer.MemCpy(ptr, (ulong)bufferSize) is false)
             {
                 return;
             }
@@ -1302,11 +1308,34 @@ public class CubismRenderer_Vulkan : CubismRenderer
 
         _vk.CmdCopyBuffer(
             commandBuffer,
-            _stagingBuffers[drawAssign].Buffer,
-            _vertexBuffers[drawAssign].Buffer,
+            stagingBuffer.Buffer,
+            vertexBuffer.Buffer,
             1,
             ref copyRegion
         );
+    }
+
+    /// <summary>
+    /// 遮罩纹理重建后使所有遮罩 descriptor 失效, 防止继续引用已销毁的 ImageView / Sampler.
+    /// </summary>
+    private void InvalidateMaskedDescriptors()
+    {
+        for (int i = 0; i < _descriptorSets.Count; i++)
+        {
+            _descriptorSets[i].IsDescriptorSetMaskedUpdated = false;
+        }
+    }
+
+    private bool TryGetTexture(int textureIndex, out CubismImageVulkan image)
+    {
+        if ((uint)textureIndex < (uint)_textures.Count)
+        {
+            image = _textures[textureIndex];
+            return image.Sampler.Handle != 0 && image.View.Handle != 0;
+        }
+
+        image = null!;
+        return false;
     }
 
     /// <summary>
@@ -1317,15 +1346,20 @@ public class CubismRenderer_Vulkan : CubismRenderer
     /// <param name="isMasked"></param>
     public unsafe void UpdateDescriptorSet(Descriptor descriptor, int textureIndex, bool isMasked)
     {
+        if (TryGetTexture(textureIndex, out CubismImageVulkan texture) is false)
+        {
+            return;
+        }
+
         var uniformBuffer = descriptor.UniformBuffer.Buffer;
         // 仅在 descriptor 尚未更新的第一次执行
         DescriptorSet descriptorSet;
-        if (isMasked && !descriptor.IsDescriptorSetMaskedUpdated)
+        if (isMasked && descriptor.IsDescriptorSetMaskedUpdated is false)
         {
             descriptorSet = descriptor.DescriptorSetMasked;
             descriptor.IsDescriptorSetMaskedUpdated = true;
         }
-        else if (!descriptor.IsDescriptorSetUpdated)
+        else if (descriptor.IsDescriptorSetUpdated is false)
         {
             descriptorSet = descriptor.DescriptorSet;
             descriptor.IsDescriptorSetUpdated = true;
@@ -1359,8 +1393,8 @@ public class CubismRenderer_Vulkan : CubismRenderer
         var imageInfo1 = new DescriptorImageInfo
         {
             ImageLayout = ImageLayout.ShaderReadOnlyOptimal,
-            ImageView = _textures[textureIndex].View,
-            Sampler = _textures[textureIndex].Sampler,
+            ImageView = texture.View,
+            Sampler = texture.Sampler,
         };
         var image1 = new WriteDescriptorSet
         {
@@ -1378,8 +1412,8 @@ public class CubismRenderer_Vulkan : CubismRenderer
         var imageInfo3 = new DescriptorImageInfo
         {
             ImageLayout = ImageLayout.ShaderReadOnlyOptimal,
-            ImageView = _textures[textureIndex].View,
-            Sampler = _textures[textureIndex].Sampler,
+            ImageView = texture.View,
+            Sampler = texture.Sampler,
         };
         var image3 = new WriteDescriptorSet
         {
@@ -1522,6 +1556,10 @@ public class CubismRenderer_Vulkan : CubismRenderer
 
         // 获取纹理索引
         int textureIndex = model.GetDrawableTextureIndex(index);
+        if (TryGetTexture(textureIndex, out CubismImageVulkan texture) is false)
+        {
+            return;
+        }
 
         // 绑定 descriptor set
         UpdateDescriptorSet(descriptor, textureIndex, masked);
@@ -1545,12 +1583,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
         }
         else
         {
-            UpdateBlendTexture(
-                descriptor,
-                masked,
-                _textures[textureIndex].View,
-                _textures[textureIndex].Sampler
-            );
+            UpdateBlendTexture(descriptor, masked, texture.View, texture.Sampler);
         }
         var descriptorSet = masked
             ? _descriptorSets[index].DescriptorSetMasked
@@ -1681,7 +1714,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
         }
 
         int textureIndex = model.GetDrawableTextureIndex(index);
-        if (_textures[textureIndex].Sampler.Handle == 0 || _textures[textureIndex].View.Handle == 0)
+        if (TryGetTexture(textureIndex, out _) is false)
         {
             return;
         }
@@ -1900,6 +1933,11 @@ public class CubismRenderer_Vulkan : CubismRenderer
     /// <param name="height">裁剪遮罩缓冲区的高度</param>
     public void SetClippingMaskBufferSize(float width, float height)
     {
+        if (_clippingManager is null)
+        {
+            return;
+        }
+
         // 在销毁实例前保存渲染纹理的数量
         var renderTextureCount = _clippingManager.RenderTextureCount;
 
@@ -1911,6 +1949,9 @@ public class CubismRenderer_Vulkan : CubismRenderer
         _clippingManager.SetClippingMaskBufferSize(width, height);
 
         _clippingManager.Initialize(Model, renderTextureCount);
+
+        // 遮罩管理重建后立即标记遮罩 descriptor 需要重新绑定
+        InvalidateMaskedDescriptors();
     }
 
     /// <summary>
@@ -1977,16 +2018,19 @@ public class CubismRenderer_Vulkan : CubismRenderer
             return false;
         }
 
-        // 分配失败时 buffer 可能是无效对象, 此时不得绑定, 跳过该绘制对象.
-        if (_vertexBuffers[index].IsValid is false || _indexBuffers[index].IsValid is false)
+        // 分配失败或空网格时 buffer 可能为 null 或无效, 此时不得绑定, 跳过该绘制对象.
+        if (
+            _vertexBuffers[index] is not { IsValid: true } vertexBuffer
+            || _indexBuffers[index] is not { IsValid: true } indexBuffer
+        )
         {
             return false;
         }
 
-        var vertexBuffers = new Buffer[] { _vertexBuffers[index].Buffer };
+        var vertexBuffers = new Buffer[] { vertexBuffer.Buffer };
         var offsets = new ulong[] { 0 };
         _vk.CmdBindVertexBuffers(cmdBuffer, 0, 1, vertexBuffers, offsets);
-        _vk.CmdBindIndexBuffer(cmdBuffer, _indexBuffers[index].Buffer, 0, IndexType.Uint16);
+        _vk.CmdBindIndexBuffer(cmdBuffer, indexBuffer.Buffer, 0, IndexType.Uint16);
         return true;
     }
 
@@ -2001,7 +2045,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
         // 若已创建离屏则释放
         // 不使用 mask 的模型中 _offscreenFrameBuffers 为 null,
         // 旧实现在此处会产生 NullReferenceException, 已加守卫.
-        if (_offscreenFrameBuffers != null)
+        if (_offscreenFrameBuffers is not null)
         {
             for (int i = 0; i < _offscreenFrameBuffers.Length; i++)
             {
@@ -2018,17 +2062,17 @@ public class CubismRenderer_Vulkan : CubismRenderer
 
         for (int i = 0; i < _vertexBuffers.Length; i++)
         {
-            _vertexBuffers[i].Destroy(Device);
+            _vertexBuffers[i]?.Destroy(Device);
         }
 
-        for (int i = 0; i < _stagingBuffers.Count; i++)
+        for (int i = 0; i < _stagingBuffers.Length; i++)
         {
-            _stagingBuffers[i].Destroy(Device);
+            _stagingBuffers[i]?.Destroy(Device);
         }
 
         for (int i = 0; i < _indexBuffers.Length; i++)
         {
-            _indexBuffers[i].Destroy(Device);
+            _indexBuffers[i]?.Destroy(Device);
         }
 
         for (int i = 0; i < _descriptorSets.Count; i++)
@@ -3121,16 +3165,19 @@ public class CubismRenderer_Vulkan : CubismRenderer
             bool maskBuffersReady = true;
 
             // 尺寸不同时在此处重新创建
+            bool maskRecreated = false;
             for (int i = 0; i < _clippingManager.RenderTextureCount; ++i)
             {
                 if (
-                    _offscreenFrameBuffers![i].BufferWidth
+                    _offscreenFrameBuffers![i].IsValid() is false
+                    || _offscreenFrameBuffers[i].BufferWidth
                         != _clippingManager.ClippingMaskBufferSize.X
                     || _offscreenFrameBuffers[i].BufferHeight
                         != _clippingManager.ClippingMaskBufferSize.Y
                 )
                 {
                     _offscreenFrameBuffers[i].DestroyRenderTarget();
+                    maskRecreated = true;
                     if (
                         _offscreenFrameBuffers[i]
                             .CreateRenderTarget(
@@ -3151,7 +3198,16 @@ public class CubismRenderer_Vulkan : CubismRenderer
                         );
                         maskBuffersReady = false;
                     }
+                    else
+                    {
+                        InitializeMaskBufferLayout(_offscreenFrameBuffers[i]);
+                    }
                 }
+            }
+
+            if (maskRecreated)
+            {
+                InvalidateMaskedDescriptors();
             }
 
             if (maskBuffersReady is false)
@@ -3182,7 +3238,8 @@ public class CubismRenderer_Vulkan : CubismRenderer
             for (int i = 0; i < _offscreenClippingManager.RenderTextureCount; ++i)
             {
                 if (
-                    _offscreenMaskBuffers[i].BufferWidth
+                    _offscreenMaskBuffers[i].IsValid() is false
+                    || _offscreenMaskBuffers[i].BufferWidth
                         != _offscreenClippingManager.ClippingMaskBufferSize.X
                     || _offscreenMaskBuffers[i].BufferHeight
                         != _offscreenClippingManager.ClippingMaskBufferSize.Y
@@ -3208,6 +3265,10 @@ public class CubismRenderer_Vulkan : CubismRenderer
                             i
                         );
                         offscreenMaskBuffersReady = false;
+                    }
+                    else
+                    {
+                        InitializeMaskBufferLayout(_offscreenMaskBuffers[i]);
                     }
                 }
             }

@@ -240,6 +240,25 @@ public class CubismPose
         int partGroupCount
     )
     {
+        DoFade(
+            deltaTimeSeconds,
+            beginIndex,
+            partGroupCount,
+            i => model.GetParameterValue(_partGroups[i].ParameterIndex),
+            i => model.GetPartOpacity(_partGroups[i].PartIndex),
+            (i, opacity) => model.SetPartOpacity(_partGroups[i].PartIndex, opacity)
+        );
+    }
+
+    internal void DoFade(
+        float deltaTimeSeconds,
+        int beginIndex,
+        int partGroupCount,
+        Func<int, float> getParameterValue,
+        Func<int, float> getPartOpacity,
+        Action<int, float> setPartOpacity
+    )
+    {
         int visiblePartIndex = -1;
         float newOpacity = 1.0f;
 
@@ -249,10 +268,7 @@ public class CubismPose
         // 获取当前处于显示状态的部件
         for (int i = beginIndex; i < beginIndex + partGroupCount; ++i)
         {
-            int partIndex = _partGroups[i].PartIndex;
-            int paramIndex = _partGroups[i].ParameterIndex;
-
-            if (model.GetParameterValue(paramIndex) > Epsilon)
+            if (getParameterValue(i) > Epsilon)
             {
                 if (visiblePartIndex >= 0)
                 {
@@ -265,7 +281,7 @@ public class CubismPose
                     newOpacity = 1.0f;
                     continue;
                 }
-                newOpacity = model.GetPartOpacity(partIndex);
+                newOpacity = getPartOpacity(i);
 
                 // 计算新的不透明度
                 newOpacity += deltaTimeSeconds / _fadeTimeSeconds;
@@ -279,24 +295,22 @@ public class CubismPose
 
         if (visiblePartIndex < 0)
         {
-            visiblePartIndex = 0;
+            visiblePartIndex = beginIndex;
             newOpacity = 1.0f;
         }
 
         //  设置显示部件, 非显示部件的不透明度
         for (int i = beginIndex; i < beginIndex + partGroupCount; ++i)
         {
-            int partsIndex = _partGroups[i].PartIndex;
-
             //  显示部件的设置
             if (visiblePartIndex == i)
             {
-                model.SetPartOpacity(partsIndex, newOpacity); // 先设置
+                setPartOpacity(i, newOpacity); // 先设置
             }
             // 非显示部件的设置
             else
             {
-                float opacity = model.GetPartOpacity(partsIndex);
+                float opacity = getPartOpacity(i);
                 float a1; // 通过计算求得的不透明度
 
                 if (newOpacity < Phi)
@@ -321,7 +335,7 @@ public class CubismPose
                     opacity = a1; // 若大于计算结果的不透明度 (即更浓), 则提高不透明度
                 }
 
-                model.SetPartOpacity(partsIndex, opacity);
+                setPartOpacity(i, opacity);
             }
         }
     }

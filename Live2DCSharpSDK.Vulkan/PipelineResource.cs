@@ -90,371 +90,382 @@ public class PipelineResource(Vk vk, Device device)
     )
     {
         var vertShaderModule = CreateShaderModule(device, vertFileName);
-        var fragShaderModule = CreateShaderModule(device, fragFileName);
-        byte* mainName = stackalloc byte[] { (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0 };
+        ShaderModule fragShaderModule = default;
 
-        // 官方 CubismRenderer_Vulkan.cpp:544-551: Copy 与 5.3 以后的 blend 均为单一 pipeline
-        _singlePipeline =
-            shaderName == ShaderNames.Copy || (colorBlendMode != -1 && alphaBlendMode != -1);
-
-        if (_singlePipeline)
+        try
         {
-            _pipeline = new Pipeline[1];
-            _pipelineLayout = new PipelineLayout[1];
-        }
-        else
-        {
-            _pipeline = new Pipeline[4];
-            _pipelineLayout = new PipelineLayout[4];
-        }
+            fragShaderModule = CreateShaderModule(device, fragFileName);
+            byte* mainName = stackalloc byte[] { (byte)'m', (byte)'a', (byte)'i', (byte)'n', 0 };
 
-        var vertShaderStageInfo = new PipelineShaderStageCreateInfo
-        {
-            SType = StructureType.PipelineShaderStageCreateInfo,
-            Stage = ShaderStageFlags.VertexBit,
-            Module = vertShaderModule,
-            PName = mainName,
-        };
+            // 官方 CubismRenderer_Vulkan.cpp:544-551: Copy 与 5.3 以后的 blend 均为单一 pipeline
+            _singlePipeline =
+                shaderName == ShaderNames.Copy || (colorBlendMode != -1 && alphaBlendMode != -1);
 
-        var fragShaderStageInfo = new PipelineShaderStageCreateInfo
-        {
-            SType = StructureType.PipelineShaderStageCreateInfo,
-            Stage = ShaderStageFlags.FragmentBit,
-            Module = fragShaderModule,
-            PName = mainName,
-        };
-
-        var shaderStages = stackalloc[] { vertShaderStageInfo, fragShaderStageInfo };
-
-        var vertexInputInfo = new PipelineVertexInputStateCreateInfo
-        {
-            SType = StructureType.PipelineVertexInputStateCreateInfo,
-        };
-
-        var bindingDescription = ModelVertex.GetBindingDescription();
-        var attributeDescriptions = stackalloc VertexInputAttributeDescription[2];
-        ModelVertex.GetAttributeDescriptions(attributeDescriptions);
-        vertexInputInfo.VertexBindingDescriptionCount = 1;
-        vertexInputInfo.VertexAttributeDescriptionCount = 2;
-        vertexInputInfo.PVertexBindingDescriptions = &bindingDescription;
-        vertexInputInfo.PVertexAttributeDescriptions = attributeDescriptions;
-
-        var inputAssembly = new PipelineInputAssemblyStateCreateInfo
-        {
-            SType = StructureType.PipelineInputAssemblyStateCreateInfo,
-            Topology = PrimitiveTopology.TriangleList,
-            PrimitiveRestartEnable = false,
-        };
-
-        var viewportState = new PipelineViewportStateCreateInfo
-        {
-            SType = StructureType.PipelineViewportStateCreateInfo,
-            ViewportCount = 1,
-            ScissorCount = 1,
-        };
-
-        var rasterizer = new PipelineRasterizationStateCreateInfo
-        {
-            SType = StructureType.PipelineRasterizationStateCreateInfo,
-            DepthClampEnable = false,
-            RasterizerDiscardEnable = false,
-            PolygonMode = PolygonMode.Fill,
-            LineWidth = 1.0f,
-            FrontFace = FrontFace.CounterClockwise,
-        };
-
-        var multisampling = new PipelineMultisampleStateCreateInfo
-        {
-            SType = StructureType.PipelineMultisampleStateCreateInfo,
-            SampleShadingEnable = false,
-            RasterizationSamples = SampleCountFlags.Count1Bit,
-        };
-
-        // 初始值: 通常(Blend_Normal)
-        var colorBlendAttachment = new PipelineColorBlendAttachmentState
-        {
-            ColorWriteMask =
-                ColorComponentFlags.RBit
-                | ColorComponentFlags.GBit
-                | ColorComponentFlags.BBit
-                | ColorComponentFlags.ABit,
-            BlendEnable = true,
-            SrcColorBlendFactor = BlendFactor.One,
-            DstColorBlendFactor = BlendFactor.OneMinusSrcAlpha,
-            ColorBlendOp = BlendOp.Add,
-            SrcAlphaBlendFactor = BlendFactor.One,
-            DstAlphaBlendFactor = BlendFactor.OneMinusSrcAlpha,
-            AlphaBlendOp = BlendOp.Add,
-        };
-
-        var colorBlending = new PipelineColorBlendStateCreateInfo
-        {
-            SType = StructureType.PipelineColorBlendStateCreateInfo,
-            LogicOpEnable = false,
-            LogicOp = LogicOp.Copy,
-            AttachmentCount = 1,
-            PAttachments = &colorBlendAttachment,
-        };
-
-        var pipelineLayoutInfo = new PipelineLayoutCreateInfo
-        {
-            SType = StructureType.PipelineLayoutCreateInfo,
-            SetLayoutCount = 1,
-            PSetLayouts = &descriptorSetLayout,
-        };
-
-        var dynamicState = stackalloc[] {
-            DynamicState.Viewport,
-            DynamicState.Scissor,
-            DynamicState.CullMode,
-        };
-
-        var dynamicStateCI = new PipelineDynamicStateCreateInfo
-        {
-            SType = StructureType.PipelineDynamicStateCreateInfo,
-            DynamicStateCount = 3,
-            PDynamicStates = dynamicState,
-        };
-
-        var pipelineDepthStencilStateCreateInfo = new PipelineDepthStencilStateCreateInfo
-        {
-            SType = StructureType.PipelineDepthStencilStateCreateInfo,
-            DepthTestEnable = true,
-            DepthWriteEnable = true,
-            DepthCompareOp = CompareOp.LessOrEqual,
-            Back = new() { CompareOp = CompareOp.Always },
-        };
-
-        var renderingInfo = new PipelineRenderingCreateInfo
-        {
-            SType = StructureType.PipelineRenderingCreateInfo,
-            ColorAttachmentCount = 1,
-            DepthAttachmentFormat = CubismRenderer_Vulkan.DepthFormat,
-        };
-        var format = CubismRenderer_Vulkan.ImageFormat;
-        var format1 = CubismRenderer_Vulkan.SwapchainImageFormat;
-        if (CubismRenderer_Vulkan.UseRenderTarget)
-        {
-            renderingInfo.PColorAttachmentFormats = &format;
-        }
-        else
-        {
-            renderingInfo.PColorAttachmentFormats = &format1;
-        }
-
-        var pipelineInfo = new GraphicsPipelineCreateInfo
-        {
-            SType = StructureType.GraphicsPipelineCreateInfo,
-            StageCount = 2,
-            PVertexInputState = &vertexInputInfo,
-            PInputAssemblyState = &inputAssembly,
-            PViewportState = &viewportState,
-            PRasterizationState = &rasterizer,
-            PMultisampleState = &multisampling,
-            PColorBlendState = &colorBlending,
-            Subpass = 0,
-            BasePipelineHandle = new(),
-            PDynamicState = &dynamicStateCI,
-            PDepthStencilState = &pipelineDepthStencilStateCreateInfo,
-            PNext = &renderingInfo,
-            PStages = shaderStages,
-        };
-
-        if (_singlePipeline)
-        {
-            // Copy 使用通常的 alpha blend, 5.3 以后的 blend 在 shader 内部合成, 因此为 ONE/ZERO
-            if (shaderName == ShaderNames.Copy)
+            if (_singlePipeline)
             {
-                colorBlendAttachment.SrcColorBlendFactor = BlendFactor.One;
-                colorBlendAttachment.DstColorBlendFactor = BlendFactor.OneMinusSrcAlpha;
-                colorBlendAttachment.SrcAlphaBlendFactor = BlendFactor.One;
-                colorBlendAttachment.DstAlphaBlendFactor = BlendFactor.OneMinusSrcAlpha;
+                _pipeline = new Pipeline[1];
+                _pipelineLayout = new PipelineLayout[1];
             }
             else
             {
+                _pipeline = new Pipeline[4];
+                _pipelineLayout = new PipelineLayout[4];
+            }
+
+            var vertShaderStageInfo = new PipelineShaderStageCreateInfo
+            {
+                SType = StructureType.PipelineShaderStageCreateInfo,
+                Stage = ShaderStageFlags.VertexBit,
+                Module = vertShaderModule,
+                PName = mainName,
+            };
+
+            var fragShaderStageInfo = new PipelineShaderStageCreateInfo
+            {
+                SType = StructureType.PipelineShaderStageCreateInfo,
+                Stage = ShaderStageFlags.FragmentBit,
+                Module = fragShaderModule,
+                PName = mainName,
+            };
+
+            var shaderStages = stackalloc[] { vertShaderStageInfo, fragShaderStageInfo };
+
+            var vertexInputInfo = new PipelineVertexInputStateCreateInfo
+            {
+                SType = StructureType.PipelineVertexInputStateCreateInfo,
+            };
+
+            var bindingDescription = ModelVertex.GetBindingDescription();
+            var attributeDescriptions = stackalloc VertexInputAttributeDescription[2];
+            ModelVertex.GetAttributeDescriptions(attributeDescriptions);
+            vertexInputInfo.VertexBindingDescriptionCount = 1;
+            vertexInputInfo.VertexAttributeDescriptionCount = 2;
+            vertexInputInfo.PVertexBindingDescriptions = &bindingDescription;
+            vertexInputInfo.PVertexAttributeDescriptions = attributeDescriptions;
+
+            var inputAssembly = new PipelineInputAssemblyStateCreateInfo
+            {
+                SType = StructureType.PipelineInputAssemblyStateCreateInfo,
+                Topology = PrimitiveTopology.TriangleList,
+                PrimitiveRestartEnable = false,
+            };
+
+            var viewportState = new PipelineViewportStateCreateInfo
+            {
+                SType = StructureType.PipelineViewportStateCreateInfo,
+                ViewportCount = 1,
+                ScissorCount = 1,
+            };
+
+            var rasterizer = new PipelineRasterizationStateCreateInfo
+            {
+                SType = StructureType.PipelineRasterizationStateCreateInfo,
+                DepthClampEnable = false,
+                RasterizerDiscardEnable = false,
+                PolygonMode = PolygonMode.Fill,
+                LineWidth = 1.0f,
+                FrontFace = FrontFace.CounterClockwise,
+            };
+
+            var multisampling = new PipelineMultisampleStateCreateInfo
+            {
+                SType = StructureType.PipelineMultisampleStateCreateInfo,
+                SampleShadingEnable = false,
+                RasterizationSamples = SampleCountFlags.Count1Bit,
+            };
+
+            // 初始值: 通常(Blend_Normal)
+            var colorBlendAttachment = new PipelineColorBlendAttachmentState
+            {
+                ColorWriteMask =
+                    ColorComponentFlags.RBit
+                    | ColorComponentFlags.GBit
+                    | ColorComponentFlags.BBit
+                    | ColorComponentFlags.ABit,
+                BlendEnable = true,
+                SrcColorBlendFactor = BlendFactor.One,
+                DstColorBlendFactor = BlendFactor.OneMinusSrcAlpha,
+                ColorBlendOp = BlendOp.Add,
+                SrcAlphaBlendFactor = BlendFactor.One,
+                DstAlphaBlendFactor = BlendFactor.OneMinusSrcAlpha,
+                AlphaBlendOp = BlendOp.Add,
+            };
+
+            var colorBlending = new PipelineColorBlendStateCreateInfo
+            {
+                SType = StructureType.PipelineColorBlendStateCreateInfo,
+                LogicOpEnable = false,
+                LogicOp = LogicOp.Copy,
+                AttachmentCount = 1,
+                PAttachments = &colorBlendAttachment,
+            };
+
+            var pipelineLayoutInfo = new PipelineLayoutCreateInfo
+            {
+                SType = StructureType.PipelineLayoutCreateInfo,
+                SetLayoutCount = 1,
+                PSetLayouts = &descriptorSetLayout,
+            };
+
+            var dynamicState = stackalloc[] {
+                DynamicState.Viewport,
+                DynamicState.Scissor,
+                DynamicState.CullMode,
+            };
+
+            var dynamicStateCI = new PipelineDynamicStateCreateInfo
+            {
+                SType = StructureType.PipelineDynamicStateCreateInfo,
+                DynamicStateCount = 3,
+                PDynamicStates = dynamicState,
+            };
+
+            var pipelineDepthStencilStateCreateInfo = new PipelineDepthStencilStateCreateInfo
+            {
+                SType = StructureType.PipelineDepthStencilStateCreateInfo,
+                DepthTestEnable = true,
+                DepthWriteEnable = true,
+                DepthCompareOp = CompareOp.LessOrEqual,
+                Back = new() { CompareOp = CompareOp.Always },
+            };
+
+            var renderingInfo = new PipelineRenderingCreateInfo
+            {
+                SType = StructureType.PipelineRenderingCreateInfo,
+                ColorAttachmentCount = 1,
+                DepthAttachmentFormat = CubismRenderer_Vulkan.DepthFormat,
+            };
+            var format = CubismRenderer_Vulkan.ImageFormat;
+            var format1 = CubismRenderer_Vulkan.SwapchainImageFormat;
+            if (CubismRenderer_Vulkan.UseRenderTarget)
+            {
+                renderingInfo.PColorAttachmentFormats = &format;
+            }
+            else
+            {
+                renderingInfo.PColorAttachmentFormats = &format1;
+            }
+
+            var pipelineInfo = new GraphicsPipelineCreateInfo
+            {
+                SType = StructureType.GraphicsPipelineCreateInfo,
+                StageCount = 2,
+                PVertexInputState = &vertexInputInfo,
+                PInputAssemblyState = &inputAssembly,
+                PViewportState = &viewportState,
+                PRasterizationState = &rasterizer,
+                PMultisampleState = &multisampling,
+                PColorBlendState = &colorBlending,
+                Subpass = 0,
+                BasePipelineHandle = new(),
+                PDynamicState = &dynamicStateCI,
+                PDepthStencilState = &pipelineDepthStencilStateCreateInfo,
+                PNext = &renderingInfo,
+                PStages = shaderStages,
+            };
+
+            if (_singlePipeline)
+            {
+                // Copy 使用通常的 alpha blend, 5.3 以后的 blend 在 shader 内部合成, 因此为 ONE/ZERO
+                if (shaderName == ShaderNames.Copy)
+                {
+                    colorBlendAttachment.SrcColorBlendFactor = BlendFactor.One;
+                    colorBlendAttachment.DstColorBlendFactor = BlendFactor.OneMinusSrcAlpha;
+                    colorBlendAttachment.SrcAlphaBlendFactor = BlendFactor.One;
+                    colorBlendAttachment.DstAlphaBlendFactor = BlendFactor.OneMinusSrcAlpha;
+                }
+                else
+                {
+                    colorBlendAttachment.SrcColorBlendFactor = BlendFactor.One;
+                    colorBlendAttachment.DstColorBlendFactor = BlendFactor.Zero;
+                    colorBlendAttachment.SrcAlphaBlendFactor = BlendFactor.One;
+                    colorBlendAttachment.DstAlphaBlendFactor = BlendFactor.Zero;
+                }
+
+                if (
+                    vk.CreatePipelineLayout(
+                        device,
+                        ref pipelineLayoutInfo,
+                        null,
+                        out _pipelineLayout[0]
+                    ) != Result.Success
+                )
+                {
+                    CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
+                    throw new Exception(string.Format("failed to create _pipeline layout!"));
+                }
+
+                pipelineInfo.Layout = _pipelineLayout[0];
+                if (
+                    vk.CreateGraphicsPipelines(
+                        device,
+                        default,
+                        1,
+                        ref pipelineInfo,
+                        null,
+                        out _pipeline[0]
+                    ) != Result.Success
+                )
+                {
+                    CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
+                    throw new Exception(string.Format("failed to create graphics _pipeline!"));
+                }
+            }
+            else
+            {
+                // 5.2 以前: 通常 / 加法 / 乘法 / 遮罩 共 4 个
+                if (
+                    vk.CreatePipelineLayout(
+                        device,
+                        ref pipelineLayoutInfo,
+                        null,
+                        out _pipelineLayout[Blend.Normal]
+                    ) != Result.Success
+                )
+                {
+                    CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
+                    throw new Exception(string.Format("failed to create _pipeline layout!"));
+                }
+
+                pipelineInfo.Layout = _pipelineLayout[Blend.Normal];
+
+                if (
+                    vk.CreateGraphicsPipelines(
+                        device,
+                        default,
+                        1,
+                        ref pipelineInfo,
+                        null,
+                        out _pipeline[Blend.Normal]
+                    ) != Result.Success
+                )
+                {
+                    CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
+                    throw new Exception(string.Format("failed to create graphics _pipeline!"));
+                }
+
+                // 加法
                 colorBlendAttachment.SrcColorBlendFactor = BlendFactor.One;
-                colorBlendAttachment.DstColorBlendFactor = BlendFactor.Zero;
-                colorBlendAttachment.SrcAlphaBlendFactor = BlendFactor.One;
-                colorBlendAttachment.DstAlphaBlendFactor = BlendFactor.Zero;
-            }
+                colorBlendAttachment.DstColorBlendFactor = BlendFactor.One;
+                colorBlendAttachment.SrcAlphaBlendFactor = BlendFactor.Zero;
+                colorBlendAttachment.DstAlphaBlendFactor = BlendFactor.One;
 
-            if (
-                vk.CreatePipelineLayout(
-                    device,
-                    ref pipelineLayoutInfo,
-                    null,
-                    out _pipelineLayout[0]
-                ) != Result.Success
-            )
-            {
-                CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
-                throw new Exception(string.Format("failed to create _pipeline layout!"));
-            }
+                if (
+                    vk.CreatePipelineLayout(
+                        device,
+                        ref pipelineLayoutInfo,
+                        null,
+                        out _pipelineLayout[Blend.Add]
+                    ) != Result.Success
+                )
+                {
+                    CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
+                    throw new Exception(string.Format("failed to create _pipeline layout!"));
+                }
 
-            pipelineInfo.Layout = _pipelineLayout[0];
-            if (
-                vk.CreateGraphicsPipelines(
-                    device,
-                    default,
-                    1,
-                    ref pipelineInfo,
-                    null,
-                    out _pipeline[0]
-                ) != Result.Success
-            )
-            {
-                CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
-                throw new Exception(string.Format("failed to create graphics _pipeline!"));
+                pipelineInfo.Layout = _pipelineLayout[Blend.Add];
+
+                if (
+                    vk.CreateGraphicsPipelines(
+                        device,
+                        default,
+                        1,
+                        ref pipelineInfo,
+                        null,
+                        out _pipeline[Blend.Add]
+                    ) != Result.Success
+                )
+                {
+                    CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
+                    throw new Exception(string.Format("failed to create graphics _pipeline!"));
+                }
+
+                // 乘法
+                colorBlendAttachment.SrcColorBlendFactor = BlendFactor.DstColor;
+                colorBlendAttachment.DstColorBlendFactor = BlendFactor.OneMinusSrcAlpha;
+                colorBlendAttachment.SrcAlphaBlendFactor = BlendFactor.Zero;
+                colorBlendAttachment.DstAlphaBlendFactor = BlendFactor.One;
+
+                if (
+                    vk.CreatePipelineLayout(
+                        device,
+                        ref pipelineLayoutInfo,
+                        null,
+                        out _pipelineLayout[Blend.Mult]
+                    ) != Result.Success
+                )
+                {
+                    CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
+                    throw new Exception(string.Format("failed to create _pipeline layout!"));
+                }
+
+                pipelineInfo.Layout = _pipelineLayout[Blend.Mult];
+
+                if (
+                    vk.CreateGraphicsPipelines(
+                        device,
+                        default,
+                        1,
+                        ref pipelineInfo,
+                        null,
+                        out _pipeline[Blend.Mult]
+                    ) != Result.Success
+                )
+                {
+                    CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
+                    throw new Exception(string.Format("failed to create graphics _pipeline!"));
+                }
+
+                // 遮罩
+                colorBlendAttachment.SrcColorBlendFactor = BlendFactor.Zero;
+                colorBlendAttachment.DstColorBlendFactor = BlendFactor.OneMinusSrcColor;
+                colorBlendAttachment.SrcAlphaBlendFactor = BlendFactor.Zero;
+                colorBlendAttachment.DstAlphaBlendFactor = BlendFactor.OneMinusSrcAlpha;
+
+                if (
+                    vk.CreatePipelineLayout(
+                        device,
+                        ref pipelineLayoutInfo,
+                        null,
+                        out _pipelineLayout[Blend.Mask]
+                    ) != Result.Success
+                )
+                {
+                    CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
+                    throw new Exception(string.Format("failed to create _pipeline layout!"));
+                }
+
+                renderingInfo.PColorAttachmentFormats = &format;
+                pipelineInfo.Layout = _pipelineLayout[Blend.Mask];
+
+                if (
+                    vk.CreateGraphicsPipelines(
+                        device,
+                        default,
+                        1,
+                        ref pipelineInfo,
+                        null,
+                        out _pipeline[Blend.Mask]
+                    ) != Result.Success
+                )
+                {
+                    CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
+                    throw new Exception(string.Format("failed to create graphics _pipeline!"));
+                }
             }
         }
-        else
+        finally
         {
-            // 5.2 以前: 通常 / 加法 / 乘法 / 遮罩 共 4 个
-            if (
-                vk.CreatePipelineLayout(
-                    device,
-                    ref pipelineLayoutInfo,
-                    null,
-                    out _pipelineLayout[Blend.Normal]
-                ) != Result.Success
-            )
+            if (fragShaderModule.Handle != 0)
             {
-                CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
-                throw new Exception(string.Format("failed to create _pipeline layout!"));
+                vk.DestroyShaderModule(device, fragShaderModule, null);
             }
 
-            pipelineInfo.Layout = _pipelineLayout[Blend.Normal];
-
-            if (
-                vk.CreateGraphicsPipelines(
-                    device,
-                    default,
-                    1,
-                    ref pipelineInfo,
-                    null,
-                    out _pipeline[Blend.Normal]
-                ) != Result.Success
-            )
+            if (vertShaderModule.Handle != 0)
             {
-                CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
-                throw new Exception(string.Format("failed to create graphics _pipeline!"));
-            }
-
-            // 加法
-            colorBlendAttachment.SrcColorBlendFactor = BlendFactor.One;
-            colorBlendAttachment.DstColorBlendFactor = BlendFactor.One;
-            colorBlendAttachment.SrcAlphaBlendFactor = BlendFactor.Zero;
-            colorBlendAttachment.DstAlphaBlendFactor = BlendFactor.One;
-
-            if (
-                vk.CreatePipelineLayout(
-                    device,
-                    ref pipelineLayoutInfo,
-                    null,
-                    out _pipelineLayout[Blend.Add]
-                ) != Result.Success
-            )
-            {
-                CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
-                throw new Exception(string.Format("failed to create _pipeline layout!"));
-            }
-
-            pipelineInfo.Layout = _pipelineLayout[Blend.Add];
-
-            if (
-                vk.CreateGraphicsPipelines(
-                    device,
-                    default,
-                    1,
-                    ref pipelineInfo,
-                    null,
-                    out _pipeline[Blend.Add]
-                ) != Result.Success
-            )
-            {
-                CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
-                throw new Exception(string.Format("failed to create graphics _pipeline!"));
-            }
-
-            // 乘法
-            colorBlendAttachment.SrcColorBlendFactor = BlendFactor.DstColor;
-            colorBlendAttachment.DstColorBlendFactor = BlendFactor.OneMinusSrcAlpha;
-            colorBlendAttachment.SrcAlphaBlendFactor = BlendFactor.Zero;
-            colorBlendAttachment.DstAlphaBlendFactor = BlendFactor.One;
-
-            if (
-                vk.CreatePipelineLayout(
-                    device,
-                    ref pipelineLayoutInfo,
-                    null,
-                    out _pipelineLayout[Blend.Mult]
-                ) != Result.Success
-            )
-            {
-                CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
-                throw new Exception(string.Format("failed to create _pipeline layout!"));
-            }
-
-            pipelineInfo.Layout = _pipelineLayout[Blend.Mult];
-
-            if (
-                vk.CreateGraphicsPipelines(
-                    device,
-                    default,
-                    1,
-                    ref pipelineInfo,
-                    null,
-                    out _pipeline[Blend.Mult]
-                ) != Result.Success
-            )
-            {
-                CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
-                throw new Exception(string.Format("failed to create graphics _pipeline!"));
-            }
-
-            // 遮罩
-            colorBlendAttachment.SrcColorBlendFactor = BlendFactor.Zero;
-            colorBlendAttachment.DstColorBlendFactor = BlendFactor.OneMinusSrcColor;
-            colorBlendAttachment.SrcAlphaBlendFactor = BlendFactor.Zero;
-            colorBlendAttachment.DstAlphaBlendFactor = BlendFactor.OneMinusSrcAlpha;
-
-            if (
-                vk.CreatePipelineLayout(
-                    device,
-                    ref pipelineLayoutInfo,
-                    null,
-                    out _pipelineLayout[Blend.Mask]
-                ) != Result.Success
-            )
-            {
-                CubismContext.CurrentLogger.LogError("failed to create _pipeline layout!");
-                throw new Exception(string.Format("failed to create _pipeline layout!"));
-            }
-
-            renderingInfo.PColorAttachmentFormats = &format;
-            pipelineInfo.Layout = _pipelineLayout[Blend.Mask];
-
-            if (
-                vk.CreateGraphicsPipelines(
-                    device,
-                    default,
-                    1,
-                    ref pipelineInfo,
-                    null,
-                    out _pipeline[Blend.Mask]
-                ) != Result.Success
-            )
-            {
-                CubismContext.CurrentLogger.LogError("failed to create graphics _pipeline!");
-                throw new Exception(string.Format("failed to create graphics _pipeline!"));
+                vk.DestroyShaderModule(device, vertShaderModule, null);
             }
         }
-
-        vk.DestroyShaderModule(device, vertShaderModule, null);
-        vk.DestroyShaderModule(device, fragShaderModule, null);
-
-        SilkMarshal.Free((IntPtr)vertShaderStageInfo.PName);
-        SilkMarshal.Free((IntPtr)fragShaderStageInfo.PName);
     }
 
     public unsafe void Release()

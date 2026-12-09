@@ -123,8 +123,7 @@ public abstract class CubismClippingManager
         ChannelColors.Clear();
         ClearedMaskBufferFlags.Clear();
 
-        // 官方 R5 析构会连遮罩使用的渲染目标一起销毁
-        CurrentMaskBuffer?.DestroyRenderTarget();
+        // CurrentMaskBuffer 由 Renderer 持有并统一管理生命周期, 此处只解除引用, 避免误销毁仍在使用的遮罩缓冲.
         CurrentMaskBuffer = null!;
     }
 

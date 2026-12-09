@@ -144,14 +144,10 @@ public static class CubismModelSettingJson
     /// 获取指定动作的淡入时间(对应官方 CubismModelSettingJson::GetMotionFadeInTimeValue).
     /// 负值表示不覆盖 motion3.json 中的值.
     /// </summary>
-    /// <remarks>
-    /// 官方在未记录时返回 -1, 但本地 ModelSettingObj 的 [DefaultValue(-1f)] 在
-    /// System.Text.Json 下不生效, 因此未记录会得到 0(已知偏差).
-    /// </remarks>
     /// <param name="obj">模型设置</param>
     /// <param name="groupName">动作组名</param>
     /// <param name="index">组内索引</param>
-    /// <returns>淡入时间, 不存在时为 -1</returns>
+    /// <returns>淡入时间, 不存在或未记录时为 -1</returns>
     public static float GetMotionFadeInTimeValue(
         this ModelSettingObj obj,
         string groupName,

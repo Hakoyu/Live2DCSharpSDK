@@ -730,8 +730,13 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
     /// <param name="index">绘制目标的网格索引</param>
     internal unsafe void DrawMeshOpenGL(CubismModel model, int index)
     {
-        if (_textures[model.GetDrawableTextureIndex(index)] == 0)
+        if (
+            _textures.TryGetValue(model.GetDrawableTextureIndex(index), out int textureId) is false
+            || textureId == 0
+        )
+        {
             return; // 模型引用的纹理未绑定时跳过绘制
+        }
 
         // 背面绘制的启用/禁用
         if (IsCulling)
@@ -891,9 +896,14 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
         // 各向异性过滤. 依平台的 OpenGL 可能不支持, 因此未设置时不进行设置
         if (Anisotropy > 0.0f)
         {
-            for (int i = 0; i < _textures.Count; i++)
+            foreach (int textureId in _textures.Values)
             {
-                GL.BindTexture(GL.GL_TEXTURE_2D, _textures[i]);
+                if (textureId == 0)
+                {
+                    continue;
+                }
+
+                GL.BindTexture(GL.GL_TEXTURE_2D, textureId);
                 GL.TexParameterf(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MAX_ANISOTROPY_EXT, Anisotropy);
             }
         }
@@ -1016,11 +1026,12 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
         {
             PreDraw();
 
-            // 尺寸不同时在此重新创建
+            // 尺寸不同或缓冲无效时在此重新创建
             for (int i = 0; i < _drawableClippingManager.RenderTextureCount; ++i)
             {
                 if (
-                    _drawableMasks[i].BufferWidth
+                    _drawableMasks[i].IsValid() is false
+                    || _drawableMasks[i].BufferWidth
                         != (int)_drawableClippingManager.ClippingMaskBufferSize.X
                     || _drawableMasks[i].BufferHeight
                         != (int)_drawableClippingManager.ClippingMaskBufferSize.Y
@@ -1060,7 +1071,8 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
             for (int i = 0; i < _offscreenClippingManager.RenderTextureCount; ++i)
             {
                 if (
-                    _offscreenMasks[i].BufferWidth
+                    _offscreenMasks[i].IsValid() is false
+                    || _offscreenMasks[i].BufferWidth
                         != (int)_offscreenClippingManager.ClippingMaskBufferSize.X
                     || _offscreenMasks[i].BufferHeight
                         != (int)_offscreenClippingManager.ClippingMaskBufferSize.Y
@@ -1579,7 +1591,9 @@ public class CubismRenderer_OpenGLES2 : CubismRenderer
 
     public int GetBindedTextureId(int textureId)
     {
-        return (_textures[textureId] != 0) ? _textures[textureId] : -1;
+        return _textures.TryGetValue(textureId, out int glTextureId) && glTextureId != 0
+            ? glTextureId
+            : -1;
     }
 
     /// <summary>

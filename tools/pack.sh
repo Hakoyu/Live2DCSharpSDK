@@ -22,6 +22,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 OUT_DIR="$REPO_ROOT/artifacts/nuget"
+VERSION="$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' "$REPO_ROOT/Directory.Build.props" | head -n 1)"
+
+if [ -z "$VERSION" ]; then
+    echo "error: package version not found in Directory.Build.props" >&2
+    exit 1
+fi
 
 FULL=0
 PROJECTS=()
@@ -75,7 +81,7 @@ fi
 for nupkg in "${VERIFY_LIST[@]}"; do
     base="$(basename "$nupkg")"
     pkgid="${base%.nupkg}"
-    pkgid="${pkgid%.0.1.0-preview}"
+    pkgid="${pkgid%.$VERSION}"
     size="$(wc -c < "$nupkg" | tr -d ' ')"
     echo "  $base  ${size} B"
 

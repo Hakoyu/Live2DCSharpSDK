@@ -9,6 +9,8 @@ namespace Live2DCSharpSDK.Vulkan;
 /// </summary>
 public class CubismDeviceInfo_Vulkan
 {
+    private static readonly Lock DeviceInfoLock = new();
+
     /// <summary>
     /// 每个设备的数据(官方 _deviceInfoList: csmMap&lt;VkDevice, CubismDeviceInfo_Vulkan&gt;)
     /// </summary>
@@ -39,14 +41,17 @@ public class CubismDeviceInfo_Vulkan
     {
         nint key = device.Handle;
 
-        if (!DeviceInfoList.TryGetValue(key, out CubismDeviceInfo_Vulkan? info))
+        lock (DeviceInfoLock)
         {
-            info = new CubismDeviceInfo_Vulkan(device);
-            DeviceInfoList[key] = info;
-        }
+            if (DeviceInfoList.TryGetValue(key, out CubismDeviceInfo_Vulkan? info) is false)
+            {
+                info = new CubismDeviceInfo_Vulkan(device);
+                DeviceInfoList[key] = info;
+            }
 
-        ++info._referenceCount;
-        return info;
+            ++info._referenceCount;
+            return info;
+        }
     }
 
     /// <summary>
@@ -57,24 +62,30 @@ public class CubismDeviceInfo_Vulkan
     public static void ReleaseDeviceInfo(Device device)
     {
         nint key = device.Handle;
+        CubismDeviceInfo_Vulkan? toRelease = null;
 
-        if (!DeviceInfoList.TryGetValue(key, out CubismDeviceInfo_Vulkan? info))
+        lock (DeviceInfoLock)
         {
-            return;
+            if (DeviceInfoList.TryGetValue(key, out CubismDeviceInfo_Vulkan? info) is false)
+            {
+                return;
+            }
+
+            if (info._referenceCount > 0)
+            {
+                --info._referenceCount;
+            }
+
+            if (info._referenceCount > 0)
+            {
+                return;
+            }
+
+            DeviceInfoList.Remove(key);
+            toRelease = info;
         }
 
-        if (info._referenceCount > 0)
-        {
-            --info._referenceCount;
-        }
-
-        if (info._referenceCount > 0)
-        {
-            return;
-        }
-
-        DeviceInfoList.Remove(key);
-        info.Release();
+        toRelease.Release();
     }
 
     /// <summary>
@@ -82,12 +93,17 @@ public class CubismDeviceInfo_Vulkan
     /// </summary>
     public static void ReleaseAllDeviceInfo()
     {
-        foreach (CubismDeviceInfo_Vulkan info in DeviceInfoList.Values)
+        List<CubismDeviceInfo_Vulkan> toRelease;
+        lock (DeviceInfoLock)
+        {
+            toRelease = [.. DeviceInfoList.Values];
+            DeviceInfoList.Clear();
+        }
+
+        foreach (CubismDeviceInfo_Vulkan info in toRelease)
         {
             info.Release();
         }
-
-        DeviceInfoList.Clear();
     }
 
     /// <summary>
