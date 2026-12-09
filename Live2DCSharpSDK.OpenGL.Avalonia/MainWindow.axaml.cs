@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -118,9 +119,7 @@ public class OpenGlPageControl : OpenGlControlBase
     private ILoggerFactory? _loggerFactory;
     private ILogger? _logger;
 
-    private string _info = string.Empty;
-    private string _status = string.Empty;
-    private DateTime time;
+    private long _lastRenderTimestamp;
 
     /// <summary>
     /// 当前加载的模型 (未加载时为 null)
@@ -149,18 +148,18 @@ public class OpenGlPageControl : OpenGlControlBase
 
     public string Info
     {
-        get => _info;
-        private set => SetAndRaise(InfoProperty, ref _info, value);
-    }
+        get => field;
+        private set => SetAndRaise(InfoProperty, ref field, value);
+    } = string.Empty;
 
     /// <summary>
     /// 用于显示动作/表情/物理切换结果的文本
     /// </summary>
     public string Status
     {
-        get => _status;
-        private set => SetAndRaise(StatusProperty, ref _status, value);
-    }
+        get => field;
+        private set => SetAndRaise(StatusProperty, ref field, value);
+    } = string.Empty;
 
     private void CheckError(GlInterface gl)
     {
@@ -406,17 +405,14 @@ public class OpenGlPageControl : OpenGlControlBase
             lapp.Live2dManager.SetRenderTargetSize(x, y);
         }
 
-        var now = DateTime.Now;
-        float span = 0;
-        if (time.Ticks == 0)
+        long now = Stopwatch.GetTimestamp();
+        float span = 0.0f;
+        if (_lastRenderTimestamp != 0)
         {
-            time = now;
+            span = (float)Stopwatch.GetElapsedTime(_lastRenderTimestamp, now).TotalSeconds;
         }
-        else
-        {
-            span = (float)(now - time).TotalSeconds;
-            time = now;
-        }
+
+        _lastRenderTimestamp = now;
         lapp.Run(span);
         CheckError(gl);
     }

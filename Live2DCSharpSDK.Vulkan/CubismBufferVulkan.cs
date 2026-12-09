@@ -223,6 +223,23 @@ public class CubismBufferVulkan(Vk vk)
     }
 
     /// <summary>
+    /// 尝试获取已映射缓冲区的原生指针与字节容量, 供调用方零分配直写.
+    /// </summary>
+    public unsafe bool TryGetMappedMemory(out void* mappedPointer, out ulong mappedSize)
+    {
+        if (_mapped is null || _mappedSize == 0)
+        {
+            mappedPointer = null;
+            mappedSize = 0;
+            return false;
+        }
+
+        mappedPointer = _mapped;
+        mappedSize = _mappedSize;
+        return true;
+    }
+
+    /// <summary>
     /// 复制内存块
     /// </summary>
     /// <param name="src">要复制的数据</param>

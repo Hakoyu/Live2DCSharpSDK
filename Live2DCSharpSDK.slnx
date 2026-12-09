@@ -1,0 +1,24 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/OpenGL/">
+    <Project Path="Live2DCSharpSDK.OpenGL.Avalonia/Live2DCSharpSDK.OpenGL.Avalonia.csproj" />
+    <Project Path="Live2DCSharpSDK.OpenGL.OpenTK/Live2DCSharpSDK.OpenGL.OpenTK.csproj" />
+    <Project Path="Live2DCSharpSDK.OpenGL.WPF/Live2DCSharpSDK.OpenGL.WPF.csproj" />
+    <Project Path="Live2DCSharpSDK.OpenGL/Live2DCSharpSDK.OpenGL.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+  </Folder>
+  <Folder Name="/Vulkan/">
+    <Project Path="Live2DCSharpSDK.Vulkan.Silk/Live2DCSharpSDK.Vulkan.Silk.csproj" />
+    <Project Path="Live2DCSharpSDK.Vulkan/Live2DCSharpSDK.Vulkan.csproj" />
+  </Folder>
+  <Project Path="Live2DCSharpSDK.App/Live2DCSharpSDK.App.csproj" />
+  <Project Path="Live2DCSharpSDK.Framework/Live2DCSharpSDK.Framework.csproj" />
+  <Project Path="Live2DCSharpSDK.Tests/Live2DCSharpSDK.Tests.csproj" />
+  <Project Path="Live2DCSharpSDK.Vulkan.Tests/Live2DCSharpSDK.Vulkan.Tests.csproj" />
+</Solution>

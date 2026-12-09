@@ -52,6 +52,20 @@ public static class CubismModelSettingJson
     public const string InitPartsVisible = "init_parts_visible";
     public const string Val = "val";
 
+    extension(ModelSettingObj obj)
+    {
+        /// <summary>
+        /// 是否包含 EyeBlink 参数组.
+        /// </summary>
+        public bool HasEyeBlinkParameters =>
+            obj.Groups?.Any(group => group.Name == EyeBlink) is true;
+
+        /// <summary>
+        /// 是否包含 LipSync 参数组.
+        /// </summary>
+        public bool HasLipSyncParameters => obj.Groups?.Any(group => group.Name == LipSync) is true;
+    }
+
     public static bool GetLayoutMap(
         this ModelSettingObj obj,
         Dictionary<string, float> outLayoutMap

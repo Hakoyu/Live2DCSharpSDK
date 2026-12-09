@@ -23,7 +23,7 @@
 ## 构建
 
 - 需要 .NET 10 SDK(库与多数宿主为 `net10.0`,WPF 宿主为 `net10.0-windows`)。
-- 构建整个解决方案: `dotnet build Live2DCSharpSDK.sln`
+- 构建整个解决方案: `dotnet build Live2DCSharpSDK.slnx`
 - 运行任一宿主即可出图,例如 `dotnet run --project Live2DCSharpSDK.OpenGL.Avalonia`。
 
 ## 原生库

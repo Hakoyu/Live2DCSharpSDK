@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Numerics;
 using Live2DCSharpSDK.Framework.Core;
 using Live2DCSharpSDK.Framework.Math;
@@ -90,6 +91,10 @@ public class CubismModel : IDisposable
     public readonly List<string> ParameterIds = [];
     public readonly List<string> PartIds = [];
     public readonly List<string> DrawableIds = [];
+
+    private FrozenDictionary<string, int> _parameterIndexMap = FrozenDictionary<string, int>.Empty;
+    private FrozenDictionary<string, int> _partIndexMap = FrozenDictionary<string, int>.Empty;
+    private FrozenDictionary<string, int> _drawableIndexMap = FrozenDictionary<string, int>.Empty;
 
     /// <summary>
     /// 不存在的部件的透明度列表
@@ -269,14 +274,18 @@ public class CubismModel : IDisposable
             var parameterCount = CubismCore.GetParameterCount(Model);
 
             _userParameterRepeatDataList = new ParameterRepeatData[parameterCount];
+            var parameterMap = new Dictionary<string, int>(parameterCount, StringComparer.Ordinal);
 
             for (int i = 0; i < parameterCount; ++i)
             {
-                var str = new string(parameterIds[i]);
-                ParameterIds.Add(Context.IdManager.GetId(str));
+                string id = Context.IdManager.GetId(new string(parameterIds[i]));
+                ParameterIds.Add(id);
+                parameterMap.TryAdd(id, i);
 
                 _userParameterRepeatDataList[i] = new ParameterRepeatData(false, false);
             }
+
+            _parameterIndexMap = parameterMap.ToFrozenDictionary(StringComparer.Ordinal);
         }
 
         var partCount = CubismCore.GetPartCount(Model);
@@ -286,12 +295,16 @@ public class CubismModel : IDisposable
         // Part
         {
             var partIds = CubismCore.GetPartIds(Model);
+            var partMap = new Dictionary<string, int>(partCount, StringComparer.Ordinal);
 
             for (int i = 0; i < partCount; ++i)
             {
-                var str = new string(partIds[i]);
-                PartIds.Add(Context.IdManager.GetId(str));
+                string id = Context.IdManager.GetId(new string(partIds[i]));
+                PartIds.Add(id);
+                partMap.TryAdd(id, i);
             }
+
+            _partIndexMap = partMap.ToFrozenDictionary(StringComparer.Ordinal);
         }
 
         // Drawable
@@ -299,13 +312,17 @@ public class CubismModel : IDisposable
             var drawableIds = CubismCore.GetDrawableIds(Model);
 
             _userDrawableCullings = new CullingData[drawableCount];
+            var drawableMap = new Dictionary<string, int>(drawableCount, StringComparer.Ordinal);
 
             for (int i = 0; i < drawableCount; ++i)
             {
-                var str = new string(drawableIds[i]);
-                DrawableIds.Add(Context.IdManager.GetId(str));
+                string id = Context.IdManager.GetId(new string(drawableIds[i]));
+                DrawableIds.Add(id);
+                drawableMap.TryAdd(id, i);
                 _userDrawableCullings[i] = new CullingData(false, 0);
             }
+
+            _drawableIndexMap = drawableMap.ToFrozenDictionary(StringComparer.Ordinal);
         }
 
         // Offscreen
@@ -635,7 +652,12 @@ public class CubismModel : IDisposable
             return -1;
         }
 
-        int partIndex = PartIds.IndexOf(partId);
+        if (_partIndexMap.TryGetValue(partId, out int partIndex))
+        {
+            return partIndex;
+        }
+
+        partIndex = PartIds.IndexOf(partId);
         if (partIndex != -1)
         {
             return partIndex;
@@ -832,7 +854,12 @@ public class CubismModel : IDisposable
             return -1;
         }
 
-        int parameterIndex = ParameterIds.IndexOf(parameterId);
+        if (_parameterIndexMap.TryGetValue(parameterId, out int parameterIndex))
+        {
+            return parameterIndex;
+        }
+
+        parameterIndex = ParameterIds.IndexOf(parameterId);
         if (parameterIndex != -1)
         {
             return parameterIndex;
@@ -1222,6 +1249,11 @@ public class CubismModel : IDisposable
     /// <returns>Drawable 的索引</returns>
     public int GetDrawableIndex(string drawableId)
     {
+        if (_drawableIndexMap.TryGetValue(drawableId, out int drawableIndex))
+        {
+            return drawableIndex;
+        }
+
         return DrawableIds.IndexOf(drawableId);
     }
 

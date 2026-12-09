@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Live2DCSharpSDK.Framework.Core;
 
 namespace Live2DCSharpSDK.Tests.Core;
@@ -14,21 +15,21 @@ internal sealed class CoreLogFunctionScope : IDisposable
     /// <summary>
     /// 作用域结束后要恢复的日志函数.
     /// </summary>
-    private readonly LogFunction _restoreFunction;
+    private readonly unsafe delegate* unmanaged[Cdecl]<sbyte*, void> _restoreFunction;
 
     /// <summary>
     /// 记录当前的 Core 日志回调.
     /// </summary>
-    public CoreLogFunctionScope()
+    public unsafe CoreLogFunctionScope()
     {
-        _restoreFunction = CubismCore.GetLogFunction() ?? CoreTestEnvironment.SilentLog;
+        _restoreFunction = CubismCore.GetLogFunctionPointer();
     }
 
     /// <summary>
     /// 恢复进入作用域前的 Core 日志回调.
     /// </summary>
-    public void Dispose()
+    public unsafe void Dispose()
     {
-        CubismCore.SetLogFunction(_restoreFunction);
+        CubismCore.SetLogFunctionPointer(_restoreFunction);
     }
 }

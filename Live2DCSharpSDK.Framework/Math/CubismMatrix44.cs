@@ -1,3 +1,7 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
 namespace Live2DCSharpSDK.Framework.Math;
 
 /// <summary>
@@ -5,65 +9,25 @@ namespace Live2DCSharpSDK.Framework.Math;
 /// </summary>
 public record CubismMatrix44
 {
-    private readonly float[] Ident =
-    [
-        1.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        1.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        1.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        1.0f,
-    ];
-
-    private readonly float[] _mpt1 =
-    [
-        1.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        1.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        1.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        1.0f,
-    ];
-
-    private readonly float[] _mpt2 =
-    [
-        1.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        1.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        1.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        0.0f,
-        1.0f,
-    ];
+    private static ReadOnlySpan<float> IdentityValues =>
+        [
+            1.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            1.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            1.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            1.0f,
+        ];
 
     /// <summary>
     /// 4x4 矩阵数据
@@ -71,6 +35,11 @@ public record CubismMatrix44
     protected float[] _tr = new float[16];
 
     public float[] Tr => _tr;
+
+    /// <summary>
+    /// 以只读跨度视图获取 16 个矩阵元素.
+    /// </summary>
+    public ReadOnlySpan<float> AsSpan() => _tr;
 
     /// <summary>
     /// 构造函数.
@@ -85,7 +54,7 @@ public record CubismMatrix44
     /// </summary>
     public void LoadIdentity()
     {
-        SetMatrix(Ident);
+        IdentityValues.CopyTo(_tr);
     }
 
     /// <summary>
@@ -94,12 +63,39 @@ public record CubismMatrix44
     /// <param name="tr">由 16 个浮点数表示的 4x4 矩阵</param>
     public void SetMatrix(float[] tr)
     {
-        Array.Copy(tr, _tr, 16);
+        ArgumentNullException.ThrowIfNull(tr);
+        if (tr.Length < 16)
+        {
+            throw new ArgumentException(
+                "Matrix array must contain at least 16 elements.",
+                nameof(tr)
+            );
+        }
+
+        tr.AsSpan(0, 16).CopyTo(_tr);
+    }
+
+    /// <summary>
+    /// 以零拷贝跨度设置矩阵.
+    /// </summary>
+    /// <param name="tr">至少包含 16 个浮点数的 4x4 矩阵</param>
+    public void SetMatrix(ReadOnlySpan<float> tr)
+    {
+        if (tr.Length < 16)
+        {
+            throw new ArgumentException(
+                "Matrix span must contain at least 16 elements.",
+                nameof(tr)
+            );
+        }
+
+        tr[..16].CopyTo(_tr);
     }
 
     public void SetMatrix(CubismMatrix44 tr)
     {
-        SetMatrix(tr.Tr);
+        ArgumentNullException.ThrowIfNull(tr);
+        tr.AsSpan().CopyTo(_tr);
     }
 
     /// <summary>
@@ -179,15 +175,16 @@ public record CubismMatrix44
     }
 
     /// <summary>
-    /// 以当前矩阵的位置为起点进行相对移动.
+    /// 以当前矩阵的位置为起点进行相对移动 (代数展开 T(x, y) * this, 零分配).
     /// </summary>
     /// <param name="x">X 轴的移动量</param>
     /// <param name="y">Y 轴的移动量</param>
     public void TranslateRelative(float x, float y)
     {
-        _mpt1[12] = x;
-        _mpt1[13] = y;
-        MultiplyByMatrix(_mpt1);
+        _tr[12] += _tr[0] * x + _tr[4] * y;
+        _tr[13] += _tr[1] * x + _tr[5] * y;
+        _tr[14] += _tr[2] * x + _tr[6] * y;
+        _tr[15] += _tr[3] * x + _tr[7] * y;
     }
 
     /// <summary>
@@ -220,15 +217,20 @@ public record CubismMatrix44
     }
 
     /// <summary>
-    /// 相对设置当前矩阵的缩放率.
+    /// 相对设置当前矩阵的缩放率 (代数展开 S(x, y) * this, 零分配).
     /// </summary>
     /// <param name="x">X 轴的缩放率</param>
     /// <param name="y">Y 轴的缩放率</param>
     public void ScaleRelative(float x, float y)
     {
-        _mpt2[0] = x;
-        _mpt2[5] = y;
-        MultiplyByMatrix(_mpt2);
+        _tr[0] *= x;
+        _tr[1] *= x;
+        _tr[2] *= x;
+        _tr[3] *= x;
+        _tr[4] *= y;
+        _tr[5] *= y;
+        _tr[6] *= y;
+        _tr[7] *= y;
     }
 
     /// <summary>
@@ -242,26 +244,36 @@ public record CubismMatrix44
         _tr[5] = y;
     }
 
-    public float[] _mpt = new float[16];
-
+    /// <summary>
+    /// 使用 SIMD <see cref="Matrix4x4"/> 执行 this = a * this.
+    /// </summary>
     public void MultiplyByMatrix(float[] a)
     {
-        Array.Fill(_mpt, 0);
+        ArgumentNullException.ThrowIfNull(a);
+        MultiplyByMatrix(a.AsSpan());
+    }
 
-        int n = 4;
-
-        for (int i = 0; i < n; ++i)
+    /// <summary>
+    /// 使用 SIMD <see cref="Matrix4x4"/> 执行 this = a * this (零分配).
+    /// </summary>
+    public void MultiplyByMatrix(ReadOnlySpan<float> a)
+    {
+        if (a.Length < 16)
         {
-            for (int j = 0; j < n; ++j)
-            {
-                for (int k = 0; k < n; ++k)
-                {
-                    _mpt[j + i * 4] += a[k + i * 4] * _tr[j + k * 4];
-                }
-            }
+            throw new ArgumentException(
+                "Matrix span must contain at least 16 elements.",
+                nameof(a)
+            );
         }
 
-        Array.Copy(_mpt, _tr, 16);
+        ref float leftRef = ref MemoryMarshal.GetReference(a);
+        ref float rightRef = ref MemoryMarshal.GetArrayDataReference(_tr);
+
+        Matrix4x4 left = Unsafe.ReadUnaligned<Matrix4x4>(ref Unsafe.As<float, byte>(ref leftRef));
+        Matrix4x4 right = Unsafe.ReadUnaligned<Matrix4x4>(ref Unsafe.As<float, byte>(ref rightRef));
+        Matrix4x4 product = Matrix4x4.Multiply(left, right);
+
+        Unsafe.WriteUnaligned(ref Unsafe.As<float, byte>(ref rightRef), product);
     }
 
     /// <summary>
@@ -270,7 +282,8 @@ public record CubismMatrix44
     /// <param name="m">矩阵</param>
     public void MultiplyByMatrix(CubismMatrix44 m)
     {
-        MultiplyByMatrix(m.Tr);
+        ArgumentNullException.ThrowIfNull(m);
+        MultiplyByMatrix(m.AsSpan());
     }
 
     /// <summary>

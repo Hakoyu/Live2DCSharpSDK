@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Nodes;
+using System.Text.Json;
 using Live2DCSharpSDK.Framework.Model;
 
 namespace Live2DCSharpSDK.Framework.Effect;
@@ -50,13 +50,7 @@ public class CubismPose
     /// <exception cref="ArgumentNullException">context 为 null 时抛出</exception>
     public CubismPose(string pose3json, CubismContext context)
     {
-        if (context is null)
-        {
-            throw new ArgumentNullException(
-                nameof(context),
-                "CubismPose requires a context instance."
-            );
-        }
+        ArgumentNullException.ThrowIfNull(context);
 
         _context = context;
 
@@ -66,53 +60,40 @@ public class CubismPose
             FileAccess.Read,
             FileShare.ReadWrite
         );
-        var json = JsonNode.Parse(stream)?.AsObject() ?? throw new Exception("Pose json is error");
+        var json = JsonSerializer.Deserialize(stream, CubismPoseObjContext.Default.CubismPoseObj)
+            ?? throw new InvalidDataException("Pose json is error.");
 
         // 渐变时间的指定
-        if (json.ContainsKey(FadeIn))
+        if (json.FadeInTime is { } fadeInTime)
         {
-            var item = json[FadeIn];
-            _fadeTimeSeconds = item == null ? DefaultFadeInSeconds : (float)item;
-
-            if (_fadeTimeSeconds < 0.0f)
-            {
-                _fadeTimeSeconds = DefaultFadeInSeconds;
-            }
+            _fadeTimeSeconds = fadeInTime < 0.0f ? DefaultFadeInSeconds : fadeInTime;
         }
 
         // 部件分组
-        if (json[Groups] is not JsonArray poseListInfo)
-            return;
-
-        foreach (var item in poseListInfo)
+        if (json.Groups is null)
         {
-            int idCount = item!.AsArray().Count;
+            return;
+        }
+
+        foreach (var group in json.Groups)
+        {
+            if (group is null)
+            {
+                continue;
+            }
+
             int groupCount = 0;
 
-            for (int groupIndex = 0; groupIndex < idCount; ++groupIndex)
+            foreach (var partInfo in group)
             {
-                var partInfo = item[groupIndex]!;
-                PartData partData = new()
-                {
-                    PartId = _context.IdManager.GetId(partInfo[Id]!.ToString()),
-                };
+                PartData partData = new() { PartId = _context.IdManager.GetId(partInfo.Id) };
 
                 // 设置链接的部件
-                if (partInfo[Link] != null)
+                if (partInfo.Link is not null)
                 {
-                    var linkListInfo = partInfo[Link]!;
-                    int linkCount = linkListInfo.AsArray().Count;
-
-                    for (int linkIndex = 0; linkIndex < linkCount; ++linkIndex)
+                    foreach (string linkId in partInfo.Link)
                     {
-                        partData.Link.Add(
-                            new()
-                            {
-                                PartId = _context.IdManager.GetId(
-                                    linkListInfo[linkIndex]!.ToString()
-                                ),
-                            }
-                        );
+                        partData.Link.Add(new() { PartId = _context.IdManager.GetId(linkId) });
                     }
                 }
 

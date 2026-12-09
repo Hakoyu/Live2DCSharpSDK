@@ -7,7 +7,7 @@ internal sealed class FileLoggerProvider : ILoggerProvider
 {
     private readonly ConcurrentDictionary<string, FileLogger> _loggers = new();
     private readonly string _path;
-    private readonly object _syncRoot = new();
+    private readonly Lock _syncRoot = new();
 
     public FileLoggerProvider(string path)
     {
@@ -33,9 +33,9 @@ internal sealed class FileLogger : ILogger
 {
     private readonly string _category;
     private readonly string _path;
-    private readonly object _syncRoot;
+    private readonly Lock _syncRoot;
 
-    public FileLogger(string path, string category, object syncRoot)
+    public FileLogger(string path, string category, Lock syncRoot)
     {
         _path = path;
         _category = category;

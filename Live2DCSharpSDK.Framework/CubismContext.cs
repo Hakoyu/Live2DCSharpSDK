@@ -52,11 +52,6 @@ public sealed class CubismContext : IDisposable
     private CubismOption? _option;
 
     /// <summary>
-    /// 当前上下文的日志记录器.
-    /// </summary>
-    private ILogger _logger = NullLogger.Instance;
-
-    /// <summary>
     /// 是否已启动(StartUp 成功后为 true, Dispose 后为 false).
     /// </summary>
     private bool _isStarted;
@@ -91,35 +86,15 @@ public sealed class CubismContext : IDisposable
     /// <exception cref="ArgumentNullException">allocator 或 option 为 null 时抛出</exception>
     public static CubismContext Create(ICubismAllocator allocator, CubismOption option)
     {
-        if (allocator is null)
-        {
-            throw new ArgumentNullException(
-                nameof(allocator),
-                "CubismContext requires an allocator instance."
-            );
-        }
-
-        if (option is null)
-        {
-            throw new ArgumentNullException(
-                nameof(option),
-                "CubismContext requires an option instance."
-            );
-        }
-
-        if (option.Logger is null)
-        {
-            throw new ArgumentNullException(
-                nameof(option.Logger),
-                "CubismContext requires a logger instance."
-            );
-        }
+        ArgumentNullException.ThrowIfNull(allocator);
+        ArgumentNullException.ThrowIfNull(option);
+        ArgumentNullException.ThrowIfNull(option.Logger);
 
         return new CubismContext
         {
             _allocator = allocator,
             _option = option,
-            _logger = option.Logger,
+            Logger = option.Logger,
         };
     }
 
@@ -148,14 +123,13 @@ public sealed class CubismContext : IDisposable
     /// </summary>
     public ILogger Logger
     {
-        get => _logger;
-        set =>
-            _logger = value
-                ?? throw new ArgumentNullException(
-                    nameof(value),
-                    "CubismContext requires a logger instance."
-                );
-    }
+        get => field;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value;
+        }
+    } = NullLogger.Instance;
 
     /// <summary>
     /// 上下文是否已启动.
@@ -170,31 +144,29 @@ public sealed class CubismContext : IDisposable
     /// <exception cref="ObjectDisposedException">上下文已 Dispose 时抛出</exception>
     public void StartUp()
     {
-        if (_disposed)
-        {
-            throw new ObjectDisposedException(nameof(CubismContext));
-        }
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         // 先成为当前上下文, 启动过程中的日志才能使用本上下文的记录器.
         AcquireCurrent();
 
         if (_isStarted)
         {
-            Logger.LogInformation("[Live2D SDK]CubismContext.StartUp() is already done.");
+            FrameworkLog.ContextAlreadyStarted(Logger);
             return;
         }
 
         // Core 的日志函数是进程级注册, 因此始终注册稳定桥接器, 再由桥接器按当前上下文路由.
         if (_option is not null)
         {
-            CubismCore.SetLogFunction(CubismCoreLogBridge.Handler);
+            unsafe
+            {
+                CubismCore.SetLogFunctionPointer(CubismCoreLogBridge.NativeHandler);
+            }
         }
 
         if (_allocator is null)
         {
-            Logger.LogWarning(
-                "[Live2D SDK]CubismContext.StartUp() failed, need allocator instance."
-            );
+            FrameworkLog.ContextMissingAllocator(Logger);
             return;
         }
 
@@ -208,14 +180,8 @@ public sealed class CubismContext : IDisposable
         uint patch = version & 0x0000FFFF;
         uint versionNumber = version;
 
-        Logger.LogInformation(
-            "[Live2D SDK]Cubism Core version: {Major:#0}.{Minor:0}.{Patch:0000} ({VersionNumber})",
-            major,
-            minor,
-            patch,
-            versionNumber
-        );
-        Logger.LogInformation("[Live2D SDK]CubismContext.StartUp() is complete.");
+        FrameworkLog.CubismCoreVersion(Logger, major, minor, patch, versionNumber);
+        FrameworkLog.ContextStarted(Logger);
     }
 
     /// <summary>
@@ -237,7 +203,7 @@ public sealed class CubismContext : IDisposable
         RestoreCurrent();
         _allocator = null;
         _option = null;
-        _logger = NullLogger.Instance;
+        Logger = NullLogger.Instance;
     }
 
     /// <summary>
@@ -281,8 +247,18 @@ public sealed class CubismContext : IDisposable
     /// Core 的日志函数注册是进程级的, 因此该方法与具体上下文的启动状态无关.
     /// </summary>
     /// <param name="data">日志消息</param>
-    public static void InvokeCoreLogFunction(string data)
+    public static unsafe void InvokeCoreLogFunction(string data)
     {
-        CubismCore.GetLogFunction()?.Invoke(data);
+        delegate* unmanaged[Cdecl]<sbyte*, void> handler = CubismCore.GetLogFunctionPointer();
+        if (handler is null)
+        {
+            return;
+        }
+
+        byte[] utf8 = System.Text.Encoding.UTF8.GetBytes(data + '\0');
+        fixed (byte* ptr = utf8)
+        {
+            handler((sbyte*)ptr);
+        }
     }
 }

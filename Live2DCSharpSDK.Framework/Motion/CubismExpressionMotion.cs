@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using Live2DCSharpSDK.Framework.Model;
 
 namespace Live2DCSharpSDK.Framework.Motion;
@@ -47,26 +47,18 @@ public class CubismExpressionMotion : ACubismMotion
     /// <exception cref="ArgumentNullException">context 为 null 时抛出</exception>
     public CubismExpressionMotion(string buf, CubismContext context)
     {
-        if (context is null)
-        {
-            throw new ArgumentNullException(
-                nameof(context),
-                "CubismExpressionMotion requires a context instance."
-            );
-        }
+        ArgumentNullException.ThrowIfNull(context);
 
         _context = context;
 
         using var stream = File.Open(buf, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        var obj = JsonNode.Parse(stream) ?? throw new Exception("Load ExpressionMotion error");
-        var json = obj.AsObject();
+        var json = JsonSerializer.Deserialize(
+            stream,
+            CubismExpressionObjContext.Default.CubismExpressionObj
+        ) ?? throw new InvalidDataException("Load ExpressionMotion error.");
 
-        FadeInSeconds = json.ContainsKey(ExpressionKeyFadeIn)
-            ? (float)json[ExpressionKeyFadeIn]!
-            : DefaultFadeTime; // 淡入
-        FadeOutSeconds = json.ContainsKey(ExpressionKeyFadeOut)
-            ? (float)json[ExpressionKeyFadeOut]!
-            : DefaultFadeTime; // 淡出
+        FadeInSeconds = json.FadeInTime ?? DefaultFadeTime; // 淡入
+        FadeOutSeconds = json.FadeOutTime ?? DefaultFadeTime; // 淡出
 
         if (FadeInSeconds < 0.0f)
         {
@@ -79,35 +71,25 @@ public class CubismExpressionMotion : ACubismMotion
         }
 
         // 针对各参数
-        var list = json[ExpressionKeyParameters]!;
-        int parameterCount = list.AsArray().Count;
-
-        for (int i = 0; i < parameterCount; ++i)
+        if (json.Parameters is null)
         {
-            var param = list[i]!;
-            var parameterId = _context.IdManager.GetId(param[ExpressionKeyId]!.ToString()); // 参数 ID
-            var value = (float)param[ExpressionKeyValue]!; // 值
+            return;
+        }
+
+        foreach (var param in json.Parameters)
+        {
+            var parameterId = _context.IdManager.GetId(param.Id); // 参数 ID
+            var value = param.Value; // 值
 
             // 计算方法的设置
-            ExpressionBlendType blendType;
-            var type = param[ExpressionKeyBlend]?.ToString();
-            if (type == null || type == BlendValueAdd)
+            ExpressionBlendType blendType = param.Blend switch
             {
-                blendType = ExpressionBlendType.Add;
-            }
-            else if (type == BlendValueMultiply)
-            {
-                blendType = ExpressionBlendType.Multiply;
-            }
-            else if (type == BlendValueOverwrite)
-            {
-                blendType = ExpressionBlendType.Overwrite;
-            }
-            else
-            {
+                null or BlendValueAdd => ExpressionBlendType.Add,
+                BlendValueMultiply => ExpressionBlendType.Multiply,
+                BlendValueOverwrite => ExpressionBlendType.Overwrite,
                 // 其他情况: 设置了规范外的值时改为加算模式以恢复
-                blendType = ExpressionBlendType.Add;
-            }
+                _ => ExpressionBlendType.Add,
+            };
 
             // 创建设置对象并添加到列表
             Parameters.Add(

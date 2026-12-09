@@ -1,4 +1,4 @@
-using System.Reflection;
+using System.Runtime.CompilerServices;
 using Live2DCSharpSDK.Framework.Id;
 
 namespace Live2DCSharpSDK.Tests.Id;
@@ -19,14 +19,7 @@ internal static class CubismIdManagerProbe
     {
         ArgumentNullException.ThrowIfNull(manager);
 
-        if (ResolveIdsField().GetValue(manager) is not List<string> ids)
-        {
-            throw new InvalidOperationException(
-                "The internal id field of CubismIdManager is not a List<string>."
-            );
-        }
-
-        return ids.ToArray();
+        return Ids(manager).ToArray();
     }
 
     /// <summary>
@@ -39,25 +32,6 @@ internal static class CubismIdManagerProbe
         return GetRegisteredIds(manager).Count;
     }
 
-    /// <summary>
-    /// 定位保存登记表的私有实例字段.
-    /// </summary>
-    /// <returns>登记表字段</returns>
-    /// <exception cref="InvalidOperationException">字段不存在或不唯一时抛出</exception>
-    private static FieldInfo ResolveIdsField()
-    {
-        FieldInfo[] fields = typeof(CubismIdManager)
-            .GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
-            .Where(field => field.FieldType == typeof(List<string>))
-            .ToArray();
-
-        if (fields.Length != 1)
-        {
-            throw new InvalidOperationException(
-                $"CubismIdManager is expected to have exactly one List<string> field, but {fields.Length} were found."
-            );
-        }
-
-        return fields[0];
-    }
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_ids")]
+    private static extern ref List<string> Ids(CubismIdManager manager);
 }

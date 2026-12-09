@@ -82,7 +82,7 @@ public class LAppLive2DManager(LAppDelegate lapp) : IDisposable
     /// <param name="y">画面的 Y 坐标</param>
     public void OnTap(float x, float y)
     {
-        CubismContext.CurrentLogger.LogDebug($"[Live2D App]tap point: x:{x:0.00} y:{y:0.00}");
+        AppLog.TapPoint(CubismContext.CurrentLogger, x, y);
 
         for (int i = 0; i < _models.Count; i++)
         {
@@ -111,13 +111,13 @@ public class LAppLive2DManager(LAppDelegate lapp) : IDisposable
 
     private void OnFinishedMotion(CubismModel model, ACubismMotion self)
     {
-        CubismContext.CurrentLogger.LogInformation($"[Live2D App]Motion Finished: {self}");
+        AppLog.MotionFinished(CubismContext.CurrentLogger, self);
         MotionFinished?.Invoke(model, self);
     }
 
     private void OnBeganMotion(ACubismMotion self)
     {
-        CubismContext.CurrentLogger.LogInformation($"[Live2D App]Motion Began: {self}");
+        AppLog.MotionBegan(CubismContext.CurrentLogger, self);
         MotionBegan?.Invoke(self);
     }
 
@@ -175,7 +175,7 @@ public class LAppLive2DManager(LAppDelegate lapp) : IDisposable
 
     public LAppModel LoadModel(string dir, string name)
     {
-        CubismContext.CurrentLogger.LogDebug($"[Live2D App]model load: {name}");
+        AppLog.ModelLoad(CubismContext.CurrentLogger, name);
 
         // 从 ModelDir[] 中保存的目录名出发,
         // 确定 model3.json 的路径.

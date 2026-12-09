@@ -12,74 +12,64 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
     public override bool AlwaysClear => true;
     public override bool IsPhoneES2 => false;
 
-    public delegate void Func1(int a, int b);
-    public delegate void Func2(int a, int b, int c, int d);
-    public delegate void Func3(float a);
-    public delegate void Func4(bool a, bool b, bool c, bool d);
-    public delegate void Func5(int a);
-    public delegate void Func6(int a, int b, int c, int d, int e);
-    public unsafe delegate void Func7(int a, bool* b);
-    public unsafe delegate void Func8(int a, int* b);
-    public unsafe delegate void Func13(int a, float* b);
-    public delegate void Func9(int a, int b, out int c);
-    public delegate bool Func10(int a);
-    public delegate void Func11(int a, int b, float c);
-    public delegate void Func12(int a, float b, float c, float d, float e);
-
-    public Func1 GLBlendFunc = Marshal.GetDelegateForFunctionPointer<Func1>(
-        gl.GetProcAddress("glBlendFunc")
-    );
-    public Func2 GLBlendFuncSeparate = Marshal.GetDelegateForFunctionPointer<Func2>(
-        gl.GetProcAddress("glBlendFuncSeparate")
-    );
-    public Func3 GLClearDepthf = Marshal.GetDelegateForFunctionPointer<Func3>(
-        gl.GetProcAddress("glClearDepthf")
-    );
-    public Func4 GLColorMask = Marshal.GetDelegateForFunctionPointer<Func4>(
-        gl.GetProcAddress("glColorMask")
-    );
-    public Func1 GLDetachShader = Marshal.GetDelegateForFunctionPointer<Func1>(
-        gl.GetProcAddress("glDetachShader")
-    );
-    public Func5 GLDisable = Marshal.GetDelegateForFunctionPointer<Func5>(
-        gl.GetProcAddress("glDisable")
-    );
-    public Func5 GLDisableVertexAttribArray = Marshal.GetDelegateForFunctionPointer<Func5>(
-        gl.GetProcAddress("glDisableVertexAttribArray")
-    );
-    public Func5 GLFrontFace = Marshal.GetDelegateForFunctionPointer<Func5>(
-        gl.GetProcAddress("glFrontFace")
-    );
-    public Func5 GLGenerateMipmap = Marshal.GetDelegateForFunctionPointer<Func5>(
-        gl.GetProcAddress("glGenerateMipmap")
-    );
-    public Func7 GLGetBooleanv = Marshal.GetDelegateForFunctionPointer<Func7>(
-        gl.GetProcAddress("glGetBooleanv")
-    );
-    public Func8 GLGetIntegerv = Marshal.GetDelegateForFunctionPointer<Func8>(
-        gl.GetProcAddress("glGetIntegerv")
-    );
-    public Func13 GLGetFloatv = Marshal.GetDelegateForFunctionPointer<Func13>(
-        gl.GetProcAddress("glGetFloatv")
-    );
-    public Func9 GLGetVertexAttribiv = Marshal.GetDelegateForFunctionPointer<Func9>(
-        gl.GetProcAddress("glGetVertexAttribiv")
-    );
-    public Func10 GLIsEnabled = Marshal.GetDelegateForFunctionPointer<Func10>(
-        gl.GetProcAddress("glIsEnabled")
-    );
-    public Func11 GLTexParameterf = Marshal.GetDelegateForFunctionPointer<Func11>(
-        gl.GetProcAddress("glTexParameterf")
-    );
-    public Func1 GLUniform1i = Marshal.GetDelegateForFunctionPointer<Func1>(
-        gl.GetProcAddress("glUniform1i")
-    );
-    public Func12 GLUniform4f = Marshal.GetDelegateForFunctionPointer<Func12>(
-        gl.GetProcAddress("glUniform4f")
-    );
-    public Func5 GLValidateProgram = Marshal.GetDelegateForFunctionPointer<Func5>(
-        gl.GetProcAddress("glValidateProgram")
-    );
+    private readonly unsafe delegate* unmanaged<int, int, void> _glBlendFunc = (delegate* unmanaged<
+        int,
+        int,
+        void>)
+        gl.GetProcAddress("glBlendFunc");
+    private readonly unsafe delegate* unmanaged<int, int, int, int, void> _glBlendFuncSeparate =
+        (delegate* unmanaged<int, int, int, int, void>)gl.GetProcAddress("glBlendFuncSeparate");
+    private readonly unsafe delegate* unmanaged<float, void> _glClearDepthf = (delegate* unmanaged<
+        float,
+        void>)
+        gl.GetProcAddress("glClearDepthf");
+    private readonly unsafe delegate* unmanaged<byte, byte, byte, byte, void> _glColorMask =
+        (delegate* unmanaged<byte, byte, byte, byte, void>)gl.GetProcAddress("glColorMask");
+    private readonly unsafe delegate* unmanaged<int, int, void> _glDetachShader =
+        (delegate* unmanaged<int, int, void>)gl.GetProcAddress("glDetachShader");
+    private readonly unsafe delegate* unmanaged<int, void> _glDisable = (delegate* unmanaged<
+        int,
+        void>)
+        gl.GetProcAddress("glDisable");
+    private readonly unsafe delegate* unmanaged<int, void> _glDisableVertexAttribArray =
+        (delegate* unmanaged<int, void>)gl.GetProcAddress("glDisableVertexAttribArray");
+    private readonly unsafe delegate* unmanaged<int, void> _glFrontFace = (delegate* unmanaged<
+        int,
+        void>)
+        gl.GetProcAddress("glFrontFace");
+    private readonly unsafe delegate* unmanaged<int, void> _glGenerateMipmap = (delegate* unmanaged<
+        int,
+        void>)
+        gl.GetProcAddress("glGenerateMipmap");
+    private readonly unsafe delegate* unmanaged<int, byte*, void> _glGetBooleanv =
+        (delegate* unmanaged<int, byte*, void>)gl.GetProcAddress("glGetBooleanv");
+    private readonly unsafe delegate* unmanaged<int, int*, void> _glGetIntegerv =
+        (delegate* unmanaged<int, int*, void>)gl.GetProcAddress("glGetIntegerv");
+    private readonly unsafe delegate* unmanaged<int, float*, void> _glGetFloatv =
+        (delegate* unmanaged<int, float*, void>)gl.GetProcAddress("glGetFloatv");
+    private readonly unsafe delegate* unmanaged<int, int, int*, void> _glGetVertexAttribiv =
+        (delegate* unmanaged<int, int, int*, void>)gl.GetProcAddress("glGetVertexAttribiv");
+    private readonly unsafe delegate* unmanaged<int, byte> _glIsEnabled = (delegate* unmanaged<
+        int,
+        byte>)
+        gl.GetProcAddress("glIsEnabled");
+    private readonly unsafe delegate* unmanaged<int, int, float, void> _glTexParameterf =
+        (delegate* unmanaged<int, int, float, void>)gl.GetProcAddress("glTexParameterf");
+    private readonly unsafe delegate* unmanaged<int, int, void> _glUniform1i = (delegate* unmanaged<
+        int,
+        int,
+        void>)
+        gl.GetProcAddress("glUniform1i");
+    private readonly unsafe delegate* unmanaged<
+        int,
+        float,
+        float,
+        float,
+        float,
+        void> _glUniform4f = (delegate* unmanaged<int, float, float, float, float, void>)
+        gl.GetProcAddress("glUniform4f");
+    private readonly unsafe delegate* unmanaged<int, void> _glValidateProgram =
+        (delegate* unmanaged<int, void>)gl.GetProcAddress("glValidateProgram");
 
     public override void GetWindowSize(out int w, out int h)
     {
@@ -117,14 +107,14 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
         gl.BindVertexArray(data);
     }
 
-    public override void BlendFunc(int a, int b)
+    public override unsafe void BlendFunc(int a, int b)
     {
-        GLBlendFunc(a, b);
+        _glBlendFunc(a, b);
     }
 
-    public override void BlendFuncSeparate(int a, int b, int c, int d)
+    public override unsafe void BlendFuncSeparate(int a, int b, int c, int d)
     {
-        GLBlendFuncSeparate(a, b, c, d);
+        _glBlendFuncSeparate(a, b, c, d);
     }
 
     public override void Clear(int bit)
@@ -137,14 +127,19 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
         gl.ClearColor(r, g, b, a);
     }
 
-    public override void ClearDepthf(float data)
+    public override unsafe void ClearDepthf(float data)
     {
-        GLClearDepthf(data);
+        _glClearDepthf(data);
     }
 
-    public override void ColorMask(bool a, bool b, bool c, bool d)
+    public override unsafe void ColorMask(bool a, bool b, bool c, bool d)
     {
-        GLColorMask(a, b, c, d);
+        _glColorMask(
+            a ? (byte)1 : (byte)0,
+            b ? (byte)1 : (byte)0,
+            c ? (byte)1 : (byte)0,
+            d ? (byte)1 : (byte)0
+        );
     }
 
     public override void CompileShader(int index)
@@ -210,19 +205,19 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
         gl.DeleteTexture(data);
     }
 
-    public override void DetachShader(int index, int data)
+    public override unsafe void DetachShader(int index, int data)
     {
-        GLDetachShader(index, data);
+        _glDetachShader(index, data);
     }
 
-    public override void Disable(int bit)
+    public override unsafe void Disable(int bit)
     {
-        GLDisable(bit);
+        _glDisable(bit);
     }
 
-    public override void DisableVertexAttribArray(int index)
+    public override unsafe void DisableVertexAttribArray(int index)
     {
-        GLDisableVertexAttribArray(index);
+        _glDisableVertexAttribArray(index);
     }
 
     public override unsafe void DrawElements(int type, int count, int type1, nint arry)
@@ -253,14 +248,14 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
         return gl.CheckFramebufferStatus(target);
     }
 
-    public override void FrontFace(int data)
+    public override unsafe void FrontFace(int data)
     {
-        GLFrontFace(data);
+        _glFrontFace(data);
     }
 
-    public override void GenerateMipmap(int a)
+    public override unsafe void GenerateMipmap(int a)
     {
-        GLGenerateMipmap(a);
+        _glGenerateMipmap(a);
     }
 
     public override int GenFramebuffer()
@@ -280,8 +275,12 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
 
     public override unsafe void GetBooleanv(int bit, bool[] data)
     {
-        fixed (bool* ptr = data)
-            GLGetBooleanv(bit, ptr);
+        byte* tmp = stackalloc byte[data.Length];
+        _glGetBooleanv(bit, tmp);
+        for (int i = 0; i < data.Length; i++)
+        {
+            data[i] = tmp[i] != 0;
+        }
     }
 
     public override int GetError()
@@ -297,13 +296,13 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
     public override unsafe void GetIntegerv(int bit, int[] data)
     {
         fixed (int* ptr = data)
-            GLGetIntegerv(bit, ptr);
+            _glGetIntegerv(bit, ptr);
     }
 
     public override unsafe void GetFloatv(int bit, float[] data)
     {
         fixed (float* ptr = data)
-            GLGetFloatv(bit, ptr);
+            _glGetFloatv(bit, ptr);
     }
 
     public override unsafe void GetProgramInfoLog(int index, out string log)
@@ -343,14 +342,16 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
         return gl.GetUniformLocationString(index, uni);
     }
 
-    public override void GetVertexAttribiv(int index, int bit, out int data)
+    public override unsafe void GetVertexAttribiv(int index, int bit, out int data)
     {
-        GLGetVertexAttribiv(index, bit, out data);
+        int value = 0;
+        _glGetVertexAttribiv(index, bit, &value);
+        data = value;
     }
 
-    public override bool IsEnabled(int bit)
+    public override unsafe bool IsEnabled(int bit)
     {
-        return GLIsEnabled(bit);
+        return _glIsEnabled(bit) != 0;
     }
 
     public override void LinkProgram(int index)
@@ -378,9 +379,9 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
         gl.TexImage2D(type, a, type1, w, h, size, type2, type3, data);
     }
 
-    public override void TexParameterf(int type, int type1, float value)
+    public override unsafe void TexParameterf(int type, int type1, float value)
     {
-        GLTexParameterf(type, type1, value);
+        _glTexParameterf(type, type1, value);
     }
 
     public override void TexParameteri(int a, int b, int c)
@@ -388,14 +389,14 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
         gl.TexParameteri(a, b, c);
     }
 
-    public override void Uniform1i(int index, int data)
+    public override unsafe void Uniform1i(int index, int data)
     {
-        GLUniform1i(index, data);
+        _glUniform1i(index, data);
     }
 
-    public override void Uniform4f(int index, float a, float b, float c, float d)
+    public override unsafe void Uniform4f(int index, float a, float b, float c, float d)
     {
-        GLUniform4f(index, a, b, c, d);
+        _glUniform4f(index, a, b, c, d);
     }
 
     public override unsafe void UniformMatrix4fv(int index, int length, bool b, float[] data)
@@ -446,8 +447,8 @@ public class AvaloniaApi(OpenGlControlBase con, GlInterface gl) : OpenGLApi
         gl.BindVertexArray(vertexArray);
     }
 
-    public override void ValidateProgram(int index)
+    public override unsafe void ValidateProgram(int index)
     {
-        GLValidateProgram(index);
+        _glValidateProgram(index);
     }
 }

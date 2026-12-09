@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Live2DCSharpSDK.Framework.Core;
 
 namespace Live2DCSharpSDK.Framework;
@@ -8,9 +10,16 @@ namespace Live2DCSharpSDK.Framework;
 internal static class CubismCoreLogBridge
 {
     /// <summary>
-    /// 注册到 Core 的稳定委托, 生命周期与进程相同.
+    /// 注册到 Core 的 NativeAOT 兼容非托管函数指针 (零运行时封送, 零 GC 固定成本).
     /// </summary>
-    internal static readonly LogFunction Handler = Route;
+    internal static unsafe delegate* unmanaged[Cdecl]<sbyte*, void> NativeHandler => &RouteNative;
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe void RouteNative(sbyte* message)
+    {
+        string text = Marshal.PtrToStringUTF8((nint)message) ?? string.Empty;
+        Route(text);
+    }
 
     /// <summary>
     /// 按当前执行上下文路由 Core 日志.

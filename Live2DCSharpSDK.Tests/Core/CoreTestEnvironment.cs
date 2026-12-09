@@ -11,11 +11,6 @@ namespace Live2DCSharpSDK.Tests.Core;
 internal static class CoreTestEnvironment
 {
     /// <summary>
-    /// 静默日志函数. 用静态字段持有, 保证委托在 Core 进程级注册期间不会被回收.
-    /// </summary>
-    public static readonly LogFunction SilentLog = static _ => { };
-
-    /// <summary>
     /// 用指定分配器创建一个尚未 StartUp 的上下文.
     /// </summary>
     /// <param name="allocator">真实的非托管分配器</param>

@@ -17,7 +17,7 @@ public sealed class CubismOffscreenManager_OpenGLES2
     /// 兼容旧单例入口的默认管理器.
     /// </summary>
     private static CubismOffscreenManager_OpenGLES2? _instance;
-    private static readonly object _lock = new();
+    private static readonly Lock _lock = new();
 
     /// <summary>
     /// 本管理器创建渲染目标时使用的 OpenGL API.
@@ -32,14 +32,7 @@ public sealed class CubismOffscreenManager_OpenGLES2
     /// <exception cref="ArgumentNullException">gl 为 null 时抛出</exception>
     public CubismOffscreenManager_OpenGLES2(OpenGLApi gl)
     {
-        if (gl is null)
-        {
-            throw new ArgumentNullException(
-                nameof(gl),
-                "[Live2D OpenGL]CubismOffscreenManager_OpenGLES2 requires an OpenGLApi instance."
-            );
-        }
-
+        ArgumentNullException.ThrowIfNull(gl);
         _gl = gl;
     }
 

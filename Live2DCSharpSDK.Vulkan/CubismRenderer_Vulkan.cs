@@ -6,6 +6,7 @@ using Live2DCSharpSDK.Framework.Core;
 using Live2DCSharpSDK.Framework.Math;
 using Live2DCSharpSDK.Framework.Model;
 using Live2DCSharpSDK.Framework.Rendering;
+using Silk.NET.Core;
 using Silk.NET.Vulkan;
 using Buffer = Silk.NET.Vulkan.Buffer;
 using Semaphore = Silk.NET.Vulkan.Semaphore;
@@ -14,8 +15,6 @@ namespace Live2DCSharpSDK.Vulkan;
 
 public class CubismRenderer_Vulkan : CubismRenderer
 {
-    public delegate void FvkCmdSetCullMode(CommandBuffer commandBuffer, CullModeFlags cullMode);
-
     public static Device Device { get; set; }
     public static PhysicalDevice PhysicalDevice { get; set; }
     public static CommandPool CommandPool { get; set; }
@@ -88,6 +87,15 @@ public class CubismRenderer_Vulkan : CubismRenderer
         RenderTargetImageView = imageview;
     }
 
+    private static readonly CubismMatrix44 IdentityMatrix = CreateIdentityMatrix();
+
+    private static CubismMatrix44 CreateIdentityMatrix()
+    {
+        var matrix = new CubismMatrix44();
+        matrix.LoadIdentity();
+        return matrix;
+    }
+
     /// <summary>
     /// 更新矩阵
     /// </summary>
@@ -95,10 +103,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
     /// <param name="cubismMat">新值</param>
     public static unsafe void UpdateMatrix(float* vkMat4, CubismMatrix44 cubismMat)
     {
-        for (int i = 0; i < 16; i++)
-        {
-            vkMat4[i] = cubismMat.Tr[i];
-        }
+        cubismMat.AsSpan().CopyTo(new Span<float>(vkMat4, 16));
     }
 
     /// <summary>
@@ -163,7 +168,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
     /// </summary>
     private bool _disposed;
 
-    private FvkCmdSetCullMode vkCmdSetCullModeEXT;
+    private unsafe delegate* unmanaged<CommandBuffer, CullModeFlags, void> _vkCmdSetCullModeEXT;
 
     /// <summary>
     /// 裁剪遮罩管理对象
@@ -1234,9 +1239,9 @@ public class CubismRenderer_Vulkan : CubismRenderer
         // 获取每个设备的 pipeline 与离屏管理器(官方 InitializeRenderer: _deviceInfo = GetDeviceInfo(s_device))
         _deviceInfo = CubismDeviceInfo_Vulkan.GetDeviceInfo(Device);
 
-        vkCmdSetCullModeEXT = Marshal.GetDelegateForFunctionPointer<FvkCmdSetCullMode>(
-            _vk.GetDeviceProcAddr(Device, "vkCmdSetCullModeEXT")
-        );
+        PfnVoidFunction function = _vk.GetDeviceProcAddr(Device, "vkCmdSetCullModeEXT");
+        _vkCmdSetCullModeEXT = (delegate* unmanaged<CommandBuffer, CullModeFlags, void>)
+            function.Handle;
 
         var semaphoreInfo = new SemaphoreCreateInfo { SType = StructureType.SemaphoreCreateInfo };
         _vk.CreateSemaphore(Device, ref semaphoreInfo, null, out _updateFinishedSemaphore);
@@ -1283,28 +1288,27 @@ public class CubismRenderer_Vulkan : CubismRenderer
             return;
         }
 
-        var vertices = new ModelVertex[vcount];
+        ulong bufferSize = (ulong)(Unsafe.SizeOf<ModelVertex>() * vcount);
+        if (
+            stagingBuffer.TryGetMappedMemory(out void* mappedPointer, out ulong mappedSize) is false
+            || bufferSize > mappedSize
+        )
+        {
+            return;
+        }
 
+        // 直接将位置与 UV 交错写入已映射的 staging buffer, 避免每帧分配 ModelVertex[] 及二次拷贝.
+        var dst = (ModelVertex*)mappedPointer;
         for (int ct = 0, ct1 = 0; ct < vcount; ct++, ct1 += 2)
         {
-            // 从模型数据复制
-            vertices[ct] = new()
+            dst[ct] = new()
             {
                 Pos = new() { X = varray[ct1 + 0], Y = varray[ct1 + 1] },
                 TexCoord = new() { X = uvarray[ct1 + 0], Y = uvarray[ct1 + 1] },
             };
         }
-        var bufferSize = Unsafe.SizeOf<ModelVertex>() * vertices.Length;
 
-        fixed (void* ptr = vertices)
-        {
-            if (stagingBuffer.MemCpy(ptr, (ulong)bufferSize) is false)
-            {
-                return;
-            }
-        }
-
-        var copyRegion = new BufferCopy { Size = (ulong)bufferSize };
+        var copyRegion = new BufferCopy { Size = bufferSize };
 
         _vk.CmdCopyBuffer(
             commandBuffer,
@@ -1369,7 +1373,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
             return;
         }
 
-        var descriptorWrites = new WriteDescriptorSet[4];
+        Span<WriteDescriptorSet> descriptorWrites = stackalloc WriteDescriptorSet[4];
 
         var uniformBufferInfo = new DescriptorBufferInfo
         {
@@ -1722,11 +1726,11 @@ public class CubismRenderer_Vulkan : CubismRenderer
         // 背面绘制的启用与禁用
         if (IsCulling)
         {
-            vkCmdSetCullModeEXT(commandBuffer, CullModeFlags.BackBit);
+            _vkCmdSetCullModeEXT(commandBuffer, CullModeFlags.BackBit);
         }
         else
         {
-            vkCmdSetCullModeEXT(commandBuffer, CullModeFlags.None);
+            _vkCmdSetCullModeEXT(commandBuffer, CullModeFlags.None);
         }
 
         // 复制到顶点 buffer
@@ -2027,9 +2031,12 @@ public class CubismRenderer_Vulkan : CubismRenderer
             return false;
         }
 
-        var vertexBuffers = new Buffer[] { vertexBuffer.Buffer };
-        var offsets = new ulong[] { 0 };
-        _vk.CmdBindVertexBuffers(cmdBuffer, 0, 1, vertexBuffers, offsets);
+        Buffer vb = vertexBuffer.Buffer;
+        ulong offset = 0;
+        unsafe
+        {
+            _vk.CmdBindVertexBuffers(cmdBuffer, 0, 1, &vb, &offset);
+        }
         _vk.CmdBindIndexBuffer(cmdBuffer, indexBuffer.Buffer, 0, IndexType.Uint16);
         return true;
     }
@@ -2460,7 +2467,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
             _deviceInfo.Pipeline.GetPipeline(ShaderNames.Copy, 0)
         );
 
-        vkCmdSetCullModeEXT(_drawCommandBuffer, CullModeFlags.None);
+        _vkCmdSetCullModeEXT(_drawCommandBuffer, CullModeFlags.None);
         BindQuadBuffers(_drawCommandBuffer);
 
         var viewport = GetViewport(SwapchainExtent.Width, SwapchainExtent.Height, 0.0f, 1.0f);
@@ -2803,9 +2810,7 @@ public class CubismRenderer_Vulkan : CubismRenderer
             SetColorChannel(&ubo, clipContext);
         }
 
-        var identity = new CubismMatrix44();
-        identity.LoadIdentity();
-        UpdateMatrix(ubo.ProjectionMatrix, identity);
+        UpdateMatrix(ubo.ProjectionMatrix, IdentityMatrix);
 
         float opacity = Model.GetOffscreenOpacity(offscreenIndex);
         var baseColor = new CubismTextureColor(opacity, opacity, opacity, opacity);

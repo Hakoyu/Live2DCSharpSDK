@@ -249,6 +249,18 @@ public abstract class CubismUserModel : IDisposable
     }
 
     /// <summary>
+    /// 从只读字节跨度读入模型数据 (零拷贝重载).
+    /// </summary>
+    /// <param name="buffer">moc3 文件的只读字节跨度</param>
+    /// <param name="shouldCheckMocConsistency">MOC 一致性检查标志(初始值 : false)</param>
+    protected void LoadModel(ReadOnlySpan<byte> buffer, bool shouldCheckMocConsistency = false)
+    {
+        _moc = new CubismMoc(Context, buffer, shouldCheckMocConsistency);
+        Model.SaveParameters();
+        ModelMatrix = new CubismModelMatrix(Model.GetCanvasWidth(), Model.GetCanvasHeight());
+    }
+
+    /// <summary>
     /// 读入动作数据 (官方 5-r.5 的 CubismUserModel::LoadMotion).
     /// 本地与 moc3 一样采用接收文件路径的形式.
     /// 不使用 model3.json 的淡入淡出值覆盖的版本 (fade 参数相当于 null).
@@ -366,7 +378,7 @@ public abstract class CubismUserModel : IDisposable
             return null;
         }
 
-        CubismContext.CurrentLogger.LogDebug($"[Live2D SDK]load motion: {name}");
+        FrameworkLog.LoadMotion(CubismContext.CurrentLogger, name);
 
         ACubismMotion motion;
         try
@@ -472,41 +484,18 @@ public abstract class CubismUserModel : IDisposable
             return false;
         }
 
-        var left = vertices[0];
-        var right = vertices[0];
-        var top = vertices[1];
-        var bottom = vertices[1];
-
-        for (int j = 1; j < count; ++j)
+        var bounds = CubismGeometry.CalculateBounds(
+            new ReadOnlySpan<float>(vertices, count * CubismModel.VertexStep)
+        );
+        if (bounds.IsValid is false)
         {
-            var x = vertices[CubismModel.VertexOffset + j * CubismModel.VertexStep];
-            var y = vertices[CubismModel.VertexOffset + j * CubismModel.VertexStep + 1];
-
-            if (x < left)
-            {
-                left = x; // Min x
-            }
-
-            if (x > right)
-            {
-                right = x; // Max x
-            }
-
-            if (y < top)
-            {
-                top = y; // Min y
-            }
-
-            if (y > bottom)
-            {
-                bottom = y; // Max y
-            }
+            return false;
         }
 
         var tx = ModelMatrix.InvertTransformX(pointX);
         var ty = ModelMatrix.InvertTransformY(pointY);
 
-        return (left <= tx) && (tx <= right) && (top <= ty) && (ty <= bottom);
+        return bounds.Min.X <= tx && tx <= bounds.Max.X && bounds.Min.Y <= ty && ty <= bounds.Max.Y;
     }
 
     /// <summary>

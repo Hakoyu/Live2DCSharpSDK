@@ -1,4 +1,4 @@
-using System.Reflection;
+using System.Runtime.CompilerServices;
 using Live2DCSharpSDK.Framework;
 
 namespace Live2DCSharpSDK.Tests.Context;
@@ -30,32 +30,8 @@ internal static class CubismContextCurrentHook
         GetStorage().Value = context;
     }
 
-    /// <summary>
-    /// 定位保存 Current 的私有静态 AsyncLocal 字段.
-    /// </summary>
-    /// <returns>AsyncLocal 存储</returns>
-    /// <exception cref="InvalidOperationException">字段不存在或不唯一时抛出</exception>
-    private static AsyncLocal<CubismContext?> GetStorage()
-    {
-        FieldInfo[] fields = typeof(CubismContext)
-            .GetFields(BindingFlags.Static | BindingFlags.NonPublic)
-            .Where(field => field.FieldType == typeof(AsyncLocal<CubismContext?>))
-            .ToArray();
+    [UnsafeAccessor(UnsafeAccessorKind.StaticField, Name = "_current")]
+    private static extern ref AsyncLocal<CubismContext?> CurrentStorage(CubismContext @this);
 
-        if (fields.Length != 1)
-        {
-            throw new InvalidOperationException(
-                $"CubismContext is expected to have exactly one AsyncLocal<CubismContext?> field, but {fields.Length} were found."
-            );
-        }
-
-        if (fields[0].GetValue(null) is not AsyncLocal<CubismContext?> storage)
-        {
-            throw new InvalidOperationException(
-                "The AsyncLocal field of CubismContext has no value."
-            );
-        }
-
-        return storage;
-    }
+    private static AsyncLocal<CubismContext?> GetStorage() => CurrentStorage(null!);
 }

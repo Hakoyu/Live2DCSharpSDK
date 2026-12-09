@@ -82,26 +82,7 @@ public record CubismViewMatrix : CubismMatrix44
             y = ScreenBottom - _tr[5] * MaxBottom - _tr[13];
         }
 
-        float[] tr1 =
-        [
-            1.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            1.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            1.0f,
-            0.0f,
-            x,
-            y,
-            0.0f,
-            1.0f,
-        ];
-        MultiplyByMatrix(tr1);
+        TranslateRelative(x, y);
     }
 
     /// <summary>
@@ -132,60 +113,9 @@ public record CubismViewMatrix : CubismMatrix44
             }
         }
 
-        MultiplyByMatrix([
-            1.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            1.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            1.0f,
-            0.0f,
-            -cx,
-            -cy,
-            0.0f,
-            1.0f,
-        ]);
-        MultiplyByMatrix([
-            scale,
-            0.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            scale,
-            0.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            1.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            1.0f,
-        ]);
-        MultiplyByMatrix([
-            1.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            1.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            0.0f,
-            1.0f,
-            0.0f,
-            cx,
-            cy,
-            0.0f,
-            1.0f,
-        ]);
+        TranslateRelative(-cx, -cy);
+        ScaleRelative(scale, scale);
+        TranslateRelative(cx, cy);
     }
 
     /// <summary>

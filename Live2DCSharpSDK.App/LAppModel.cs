@@ -83,13 +83,7 @@ public class LAppModel : CubismUserModel
     public bool PhysicsEnabled
     {
         get => _physicsUpdater?.Enabled ?? false;
-        set
-        {
-            if (_physicsUpdater != null)
-            {
-                _physicsUpdater.Enabled = value;
-            }
-        }
+        set => _physicsUpdater?.Enabled = value;
     }
 
     /// <summary>
@@ -184,7 +178,7 @@ public class LAppModel : CubismUserModel
 
         _modelHomeDir = dir;
 
-        CubismContext.CurrentLogger.LogDebug($"[Live2D App]load model setting: {fileName}");
+        AppLog.LoadModelSetting(CubismContext.CurrentLogger, fileName);
 
         using var stream = File.Open(fileName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 
@@ -208,7 +202,7 @@ public class LAppModel : CubismUserModel
                     throw new Exception("model is null");
                 }
 
-                CubismContext.CurrentLogger.LogDebug($"[Live2D App]create model: {path}");
+                AppLog.CreateModel(CubismContext.CurrentLogger, path);
 
                 LoadModel(File.ReadAllBytes(path), _mocConsistency);
             }
@@ -755,7 +749,7 @@ public class LAppModel : CubismUserModel
             // 当前实现不包含音频播放; 动作仍可正常启动.
         }
 
-        CubismContext.CurrentLogger.LogDebug($"[Live2D App]start motion: [{group}_{no}]");
+        AppLog.StartMotion(CubismContext.CurrentLogger, group, no);
         return _motionManager.StartMotionPriority(motion, priority);
     }
 
@@ -816,7 +810,7 @@ public class LAppModel : CubismUserModel
     public void SetExpression(string expressionID)
     {
         ACubismMotion motion = _expressions[expressionID];
-        CubismContext.CurrentLogger.LogDebug($"[Live2D App]expression: [{expressionID}]");
+        AppLog.SetExpression(CubismContext.CurrentLogger, expressionID);
 
         if (motion != null)
         {
@@ -860,7 +854,7 @@ public class LAppModel : CubismUserModel
     /// <param name="eventValue"></param>
     protected override void MotionEventFired(string eventValue)
     {
-        CubismContext.CurrentLogger.LogDebug($"[Live2D App]{eventValue} is fired on LAppModel!!");
+        AppLog.MotionEventFired(CubismContext.CurrentLogger, eventValue);
         Motion?.Invoke(this, eventValue);
     }
 
@@ -988,7 +982,7 @@ public class LAppModel : CubismUserModel
 
             if (tmpMotion is not CubismMotion cubismMotion)
             {
-                CubismContext.CurrentLogger.LogWarning($"[Live2D App]Can't load motion [{name}].");
+                AppLog.CannotLoadMotion(CubismContext.CurrentLogger, name);
                 continue;
             }
 

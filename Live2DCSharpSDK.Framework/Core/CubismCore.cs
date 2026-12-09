@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Live2DCSharpSDK.Framework.Core;
@@ -265,12 +266,6 @@ public static class CsmEnum
     }
 }
 
-/// <summary>
-/// Log handler.
-/// </summary>
-/// <param name="message">Null-terminated string message to log.</param>
-public delegate void LogFunction(string message);
-
 public static partial class CubismCore
 {
     //VERSION
@@ -318,18 +313,18 @@ public static partial class CubismCore
     //LOGGING
 
     /// <summary>
-    /// Queries log handler.
+    /// Queries native log handler function pointer (NativeAOT 兼容).
     /// </summary>
-    /// <returns>Log handler.</returns>
     [LibraryImport("Live2DCubismCore", EntryPoint = "csmGetLogFunction")]
-    internal static partial LogFunction GetLogFunction();
+    internal static unsafe partial delegate* unmanaged[Cdecl]<sbyte*, void> GetLogFunctionPointer();
 
     /// <summary>
-    /// Sets log handler.
+    /// Sets native log handler function pointer (NativeAOT 兼容).
     /// </summary>
-    /// <param name="handler">Handler to use.</param>
     [LibraryImport("Live2DCubismCore", EntryPoint = "csmSetLogFunction")]
-    internal static partial void SetLogFunction(LogFunction handler);
+    internal static unsafe partial void SetLogFunctionPointer(
+        delegate* unmanaged[Cdecl]<sbyte*, void> handler
+    );
 
     //MOC
 
@@ -371,6 +366,21 @@ public static partial class CubismCore
 
     //CANVAS
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CsmVector2
+    {
+        public float X;
+        public float Y;
+    }
+
+    [LibraryImport("Live2DCubismCore", EntryPoint = "csmReadCanvasInfo")]
+    private static unsafe partial void ReadCanvasInfoNative(
+        IntPtr model,
+        CsmVector2* outSizeInPixels,
+        CsmVector2* outOriginInPixels,
+        float* outPixelsPerUnit
+    );
+
     /// <summary>
     /// Reads info on a model canvas.
     /// </summary>
@@ -378,15 +388,21 @@ public static partial class CubismCore
     /// <param name="outSizeInPixels">Canvas dimensions.</param>
     /// <param name="outOriginInPixels">Origin of model on canvas.</param>
     /// <param name="outPixelsPerUnit">Aspect used for scaling pixels to units.</param>
-    [DllImport("Live2DCubismCore", EntryPoint = "csmReadCanvasInfo")]
-#pragma warning disable SYSLIB1054 // 使用 “LibraryImportAttribute” 而不是 “DllImportAttribute” 在编译时生成 P/Invoke 封送代码
-    internal extern static void ReadCanvasInfo(
+    internal static unsafe void ReadCanvasInfo(
         IntPtr model,
         out Vector2 outSizeInPixels,
-#pragma warning restore SYSLIB1054 // 使用 “LibraryImportAttribute” 而不是 “DllImportAttribute” 在编译时生成 P/Invoke 封送代码
         out Vector2 outOriginInPixels,
         out float outPixelsPerUnit
-    );
+    )
+    {
+        CsmVector2 size = default;
+        CsmVector2 origin = default;
+        float pixelsPerUnit = 0.0f;
+        ReadCanvasInfoNative(model, &size, &origin, &pixelsPerUnit);
+        outSizeInPixels = new Vector2(size.X, size.Y);
+        outOriginInPixels = new Vector2(origin.X, origin.Y);
+        outPixelsPerUnit = pixelsPerUnit;
+    }
 
     //PARAMETERS
 

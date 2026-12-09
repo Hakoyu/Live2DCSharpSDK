@@ -747,39 +747,24 @@ public abstract class CubismClippingManager
             int drawableVertexCount = model.GetDrawableVertexCount(drawableIndex);
             var drawableVertexes = model.GetDrawableVertices(drawableIndex);
 
-            float minX = float.MaxValue,
-                minY = float.MaxValue;
-            float maxX = float.MinValue,
-                maxY = float.MinValue;
-
-            int loop = drawableVertexCount * CubismModel.VertexStep;
-            for (int pi = CubismModel.VertexOffset; pi < loop; pi += CubismModel.VertexStep)
-            {
-                float x = drawableVertexes[pi];
-                float y = drawableVertexes[pi + 1];
-                if (x < minX)
-                    minX = x;
-                if (x > maxX)
-                    maxX = x;
-                if (y < minY)
-                    minY = y;
-                if (y > maxY)
-                    maxY = y;
-            }
-
-            //
-            if (minX == float.MaxValue)
+            var bounds = CubismGeometry.CalculateBounds(
+                new ReadOnlySpan<float>(
+                    drawableVertexes,
+                    drawableVertexCount * CubismModel.VertexStep
+                )
+            );
+            if (bounds.IsValid is false)
                 continue; // 没有取到任何有效点, 因此跳过
 
             // 反映到整体矩形
-            if (minX < clippedDrawTotalMinX)
-                clippedDrawTotalMinX = minX;
-            if (minY < clippedDrawTotalMinY)
-                clippedDrawTotalMinY = minY;
-            if (maxX > clippedDrawTotalMaxX)
-                clippedDrawTotalMaxX = maxX;
-            if (maxY > clippedDrawTotalMaxY)
-                clippedDrawTotalMaxY = maxY;
+            if (bounds.Min.X < clippedDrawTotalMinX)
+                clippedDrawTotalMinX = bounds.Min.X;
+            if (bounds.Min.Y < clippedDrawTotalMinY)
+                clippedDrawTotalMinY = bounds.Min.Y;
+            if (bounds.Max.X > clippedDrawTotalMaxX)
+                clippedDrawTotalMaxX = bounds.Max.X;
+            if (bounds.Max.Y > clippedDrawTotalMaxY)
+                clippedDrawTotalMaxY = bounds.Max.Y;
         }
         if (clippedDrawTotalMinX == float.MaxValue)
         {

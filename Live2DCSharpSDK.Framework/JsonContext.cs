@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Serialization;
+using Live2DCSharpSDK.Framework.Effect;
 using Live2DCSharpSDK.Framework.Model;
 using Live2DCSharpSDK.Framework.Motion;
 using Live2DCSharpSDK.Framework.Physics;
@@ -17,3 +18,9 @@ public partial class CubismModelUserDataObjContext : JsonSerializerContext { }
 
 [JsonSerializable(typeof(CubismPhysicsObj))]
 public partial class CubismPhysicsObjContext : JsonSerializerContext { }
+
+[JsonSerializable(typeof(CubismPoseObj))]
+internal partial class CubismPoseObjContext : JsonSerializerContext { }
+
+[JsonSerializable(typeof(CubismExpressionObj))]
+internal partial class CubismExpressionObjContext : JsonSerializerContext { }

@@ -10,9 +10,6 @@ namespace Live2DCSharpSDK.App;
 /// </summary>
 public abstract class LAppDelegate : IDisposable
 {
-    /// <summary>
-    /// 本次运行使用的 Cubism 上下文, 由宿主创建后传入.
-    /// </summary>
     private CubismContext? _context;
 
     /// <summary>
@@ -31,13 +28,7 @@ public abstract class LAppDelegate : IDisposable
             );
         set
         {
-            if (value is null)
-            {
-                throw new ArgumentNullException(
-                    nameof(value),
-                    "LAppDelegate.Context cannot be null."
-                );
-            }
+            ArgumentNullException.ThrowIfNull(value);
 
             if (_context is not null)
             {

@@ -37,21 +37,30 @@ public class CubismMoc : IDisposable
     /// <param name="mocBytes"> Moc 文件的缓冲区</param>
     /// <param name="shouldCheckMocConsistency">MOC 一致性检查标志(初始值 : false)</param>
     /// <returns></returns>
-    /// <exception cref="ArgumentNullException">context 为 null 时抛出</exception>
+    /// <exception cref="ArgumentNullException">context 或 mocBytes 为 null 时抛出</exception>
     public CubismMoc(CubismContext context, byte[] mocBytes, bool shouldCheckMocConsistency = false)
-    {
-        if (context is null)
-        {
-            throw new ArgumentNullException(
-                nameof(context),
-                "CubismMoc requires a context instance."
-            );
-        }
+        : this(
+            context,
+            mocBytes is not null
+                ? mocBytes.AsSpan()
+                : throw new ArgumentNullException(nameof(mocBytes), "MOC3 data is required."),
+            shouldCheckMocConsistency
+        ) { }
 
-        if (mocBytes is null)
-        {
-            throw new ArgumentNullException(nameof(mocBytes), "MOC3 data is required.");
-        }
+    /// <summary>
+    /// 使用指定上下文从只读字节跨度创建 Moc 数据 (支持零拷贝切片/池化缓冲).
+    /// </summary>
+    /// <param name="context">所属上下文 (提供内存分配器)</param>
+    /// <param name="mocBytes">Moc 文件的只读字节跨度</param>
+    /// <param name="shouldCheckMocConsistency">MOC 一致性检查标志(初始值 : false)</param>
+    /// <exception cref="ArgumentNullException">context 为 null 时抛出</exception>
+    public unsafe CubismMoc(
+        CubismContext context,
+        ReadOnlySpan<byte> mocBytes,
+        bool shouldCheckMocConsistency = false
+    )
+    {
+        ArgumentNullException.ThrowIfNull(context);
 
         _context = context;
 
@@ -71,7 +80,7 @@ public class CubismMoc : IDisposable
                 throw new OutOfMemoryException("Failed to allocate MOC3 memory.");
             }
 
-            Marshal.Copy(mocBytes, 0, alignedBuffer, mocBytes.Length);
+            mocBytes.CopyTo(new Span<byte>((void*)alignedBuffer, mocBytes.Length));
 
             if (
                 shouldCheckMocConsistency
@@ -79,14 +88,14 @@ public class CubismMoc : IDisposable
             )
             {
                 // 如果无法确认一致性则不处理, 缓冲区交给 catch 释放.
-                throw new Exception("Inconsistent MOC3.");
+                throw new InvalidDataException("Inconsistent MOC3.");
             }
 
             var moc = CubismCore.ReviveMocInPlace(alignedBuffer, mocBytes.Length);
 
             if (moc == IntPtr.Zero)
             {
-                throw new Exception("MOC3 revive failed.");
+                throw new InvalidDataException("MOC3 revive failed.");
             }
 
             _moc = moc;
@@ -104,7 +113,7 @@ public class CubismMoc : IDisposable
 
             if (model == IntPtr.Zero)
             {
-                throw new Exception("Model initialization failed.");
+                throw new InvalidOperationException("Model initialization failed.");
             }
 
             Model = new CubismModel(context, model);
@@ -153,15 +162,21 @@ public class CubismMoc : IDisposable
     /// <exception cref="ArgumentNullException">context 为 null 时抛出</exception>
     public static uint GetMocVersionFromBuffer(CubismContext context, byte[] mocBytes)
     {
-        if (context is null)
-        {
-            throw new ArgumentNullException(
-                nameof(context),
-                "CubismMoc requires a context instance."
-            );
-        }
+        ArgumentNullException.ThrowIfNull(context);
+        return mocBytes is null ? 0 : GetMocVersionFromBuffer(context, mocBytes.AsSpan());
+    }
 
-        if (mocBytes is null || mocBytes.Length == 0)
+    /// <summary>
+    /// 使用指定上下文从未还原的只读字节跨度获取 .moc3 的版本 (零拷贝重载).
+    /// </summary>
+    public static unsafe uint GetMocVersionFromBuffer(
+        CubismContext context,
+        ReadOnlySpan<byte> mocBytes
+    )
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        if (mocBytes.IsEmpty)
         {
             // 官方会输出 CubismLogError 并返回 0. 本地的抛出型 Error 路径会终止执行, 因此用 Warning 代替.
             CubismContext.CurrentLogger.LogWarning("Invalid mocBytes or size.");
@@ -179,7 +194,7 @@ public class CubismMoc : IDisposable
 
         try
         {
-            Marshal.Copy(mocBytes, 0, alignedBuffer, mocBytes.Length);
+            mocBytes.CopyTo(new Span<byte>((void*)alignedBuffer, mocBytes.Length));
             return CubismCore.GetMocVersion(alignedBuffer, mocBytes.Length);
         }
         finally
@@ -208,13 +223,20 @@ public class CubismMoc : IDisposable
     /// <exception cref="ArgumentNullException">context 为 null 时抛出</exception>
     public static bool HasMocConsistencyFromUnrevivedMoc(CubismContext context, byte[] data)
     {
-        if (context is null)
-        {
-            throw new ArgumentNullException(
-                nameof(context),
-                "CubismMoc requires a context instance."
-            );
-        }
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(data);
+        return HasMocConsistencyFromUnrevivedMoc(context, data.AsSpan());
+    }
+
+    /// <summary>
+    /// 使用指定上下文从只读字节跨度检查 Moc 的一致性 (零拷贝重载).
+    /// </summary>
+    public static unsafe bool HasMocConsistencyFromUnrevivedMoc(
+        CubismContext context,
+        ReadOnlySpan<byte> data
+    )
+    {
+        ArgumentNullException.ThrowIfNull(context);
 
         IntPtr alignedBuffer = context.Allocator.AllocateAligned(
             data.Length,
@@ -227,7 +249,7 @@ public class CubismMoc : IDisposable
 
         try
         {
-            Marshal.Copy(data, 0, alignedBuffer, data.Length);
+            data.CopyTo(new Span<byte>((void*)alignedBuffer, data.Length));
             return HasMocConsistency(alignedBuffer, data.Length);
         }
         finally

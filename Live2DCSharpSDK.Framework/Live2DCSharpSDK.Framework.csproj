@@ -1,17 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <!-- Framework 保持 net10.0 单目标. -->
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <DebugType>portable</DebugType>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
-    <DebugType>embedded</DebugType>
   </PropertyGroup>
 
   <!--
@@ -23,11 +13,7 @@
   -->
   <PropertyGroup>
     <PackageId>Live2DCSharpSDK.Framework</PackageId>
-    <Authors>HKW</Authors>
     <Description>Live2D Cubism 5 SDK for Native 的 C#/.NET 框架层移植（Core P/Invoke、模型、动作、物理、特效、渲染抽象）。本包只含托管程序集，不含 Live2DCubismCore 原生库，使用前需自行准备对应平台的 Cubism Core 二进制。</Description>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/Hakoyu/Live2DCSharpSDK</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
     <PackageTags>live2d;cubism;sdk</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!--
@@ -50,7 +36,7 @@
     这里把"原生库不入包"固定成契约，避免将来被 Directory.Build.props 或 Pack=true 误纳入）。
   -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
   <ItemGroup>

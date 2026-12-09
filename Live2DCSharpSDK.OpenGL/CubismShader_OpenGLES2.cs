@@ -929,7 +929,7 @@ vec4 AlphaBlend(vec3 color, vec4 colorSource, vec4 colorDestination)
     /// <summary>
     /// 着色器生成的锁(双检锁).
     /// </summary>
-    private readonly object _generationLock = new();
+    private readonly Lock _generationLock = new();
 
     /// <summary>
     /// 创建单位矩阵 (供 _identityMatrix 初始化使用).

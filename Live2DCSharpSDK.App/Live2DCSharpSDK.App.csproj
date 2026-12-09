@@ -1,8 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
     <!--
@@ -11,11 +8,7 @@
       否则消费 OpenGL/Vulkan 包的程序集无法解析基类.
     -->
     <PackageId>Live2DCSharpSDK.App</PackageId>
-    <Authors>HKW</Authors>
     <Description>Live2D Cubism SDK 的基础应用层 (模型管理/视图/纹理/平台适配). 依赖 Framework 与 SkiaSharp; 不含 Live2DCubismCore 原生库, 使用前需自行准备.</Description>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/Hakoyu/Live2DCSharpSDK</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
     <PackageTags>live2d;cubism;sdk</PackageTags>
     <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -24,15 +17,8 @@
     <IsPackable>true</IsPackable>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <DebugType>portable</DebugType>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
-    <DebugType>embedded</DebugType>
-  </PropertyGroup>
-
   <ItemGroup>
-    <PackageReference Include="SkiaSharp" Version="4.157.0" />
+    <PackageReference Include="SkiaSharp" />
   </ItemGroup>
 
   <ItemGroup>

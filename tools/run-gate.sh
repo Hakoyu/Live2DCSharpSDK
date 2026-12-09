@@ -16,7 +16,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
-SOLUTION="$REPO_ROOT/Live2DCSharpSDK.sln"
+SOLUTION="$REPO_ROOT/Live2DCSharpSDK.slnx"
 
 echo "[run-gate] 1/3 build: $SOLUTION"
 dotnet build "$SOLUTION" -m:1 --nologo
